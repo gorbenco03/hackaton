@@ -7,6 +7,7 @@ import { startConfirmationWorker } from './jobs/confirmationJob';
 import { startShowUpTodayWorker } from './jobs/showUpTodayJob';
 import { startCleanupWorker } from './jobs/cleanupJob';
 import { prisma } from './lib/prisma';
+import { setIo } from './lib/io';
 
 const PORT = process.env.PORT || 3001;
 
@@ -14,6 +15,7 @@ async function main() {
   const app = createApp();
   const httpServer = http.createServer(app);
   const io = createSocketServer(httpServer);
+  setIo(io);
 
   // Start background workers
   startMatchingWorker(io);

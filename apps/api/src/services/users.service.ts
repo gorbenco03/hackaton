@@ -55,11 +55,50 @@ export const usersService = {
   },
 
   async getStats(userId: string) {
-    const [matchCount, achievements] = await Promise.all([
+    const [matchesPlayed, achievements, recentMatches] = await Promise.all([
       prisma.groupMember.count({ where: { userId, confirmStatus: 'CONFIRMED' } }),
       prisma.userAchievement.findMany({ where: { userId }, include: { achievement: true } }),
+      prisma.groupMember.findMany({
+        where: { userId, confirmStatus: 'CONFIRMED' },
+        orderBy: { confirmedAt: 'desc' },
+        take: 30,
+        select: { confirmedAt: true },
+      }),
     ]);
-    return { matchCount, achievements };
+
+    // compute streak: consecutive days with at least one confirmed match
+    let currentStreak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const daySet = new Set(recentMatches.map(m => {
+      const d = new Date(m.confirmedAt!);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    }));
+    for (let i = 0; i < 30; i++) {
+      const d = new Date(today.getTime() - i * 86400000);
+      if (daySet.has(d.getTime())) currentStreak++;
+      else if (i > 0) break;
+    }
+
+    return { matchesPlayed, currentStreak, achievements };
+  },
+
+  async getMatchHistory(userId: string) {
+    const members = await prisma.groupMember.findMany({
+      where: { userId },
+      orderBy: { confirmedAt: 'desc' },
+      take: 20,
+      include: {
+        match: {
+          include: {
+            sport: true,
+            members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+          },
+        },
+      },
+    });
+    return members.map(m => m.match);
   },
 
   async analyzeBio(userId: string, bio: string) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Sidebar } from '../components/layout/Sidebar'
@@ -42,8 +42,11 @@ export default function CreateEventPage() {
   const { data: sports = [] } = useQuery<Sport[]>({
     queryKey: ['sports'],
     queryFn: () => api.get('/api/sports').then(r => r.data),
-    onSuccess: (data) => { if (data.length && !sportId) setSportId(data[0].id) },
-  } as any)
+  })
+
+  useEffect(() => {
+    if (sports.length && !sportId) setSportId(sports[0].id)
+  }, [sports])
 
   const selectedSport = sports.find(s => s.id === sportId) || sports[0]
   const sportMeta = selectedSport ? (SPORT_META[selectedSport.icon] || { emoji: '🏅', color: 'var(--lime)' }) : { emoji: '🏅', color: 'var(--lime)' }

@@ -9,28 +9,37 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+const DEFAULT_LAT = 44.4268; // Bucharest fallback
+const DEFAULT_LNG = 26.1025;
+
 export function clusterByProximity<T extends { latitude: number | null; longitude: number | null }>(
   users: T[],
   radiusKm: number = 15
 ): T[][] {
-  const validUsers = users.filter((u) => u.latitude != null && u.longitude != null);
+  if (users.length === 0) return [];
+
+  // Users without coordinates get the default location so they are always included
+  const normalised = users.map((u) => ({
+    user: u,
+    lat: u.latitude ?? DEFAULT_LAT,
+    lng: u.longitude ?? DEFAULT_LNG,
+  }));
+
   const visited = new Set<number>();
   const clusters: T[][] = [];
 
-  for (let i = 0; i < validUsers.length; i++) {
+  for (let i = 0; i < normalised.length; i++) {
     if (visited.has(i)) continue;
-    const cluster: T[] = [validUsers[i]];
+    const cluster: T[] = [normalised[i].user];
     visited.add(i);
-    for (let j = i + 1; j < validUsers.length; j++) {
+    for (let j = i + 1; j < normalised.length; j++) {
       if (visited.has(j)) continue;
       const dist = haversineKm(
-        validUsers[i].latitude!,
-        validUsers[i].longitude!,
-        validUsers[j].latitude!,
-        validUsers[j].longitude!
+        normalised[i].lat, normalised[i].lng,
+        normalised[j].lat, normalised[j].lng,
       );
       if (dist <= radiusKm) {
-        cluster.push(validUsers[j]);
+        cluster.push(normalised[j].user);
         visited.add(j);
       }
     }

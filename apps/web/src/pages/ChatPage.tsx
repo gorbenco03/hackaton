@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Sidebar } from '../components/layout/Sidebar'
 import { Avatar } from '../components/ui/Avatar'
 import { Icons } from '../components/ui/Icons'
@@ -32,11 +32,26 @@ function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+interface Poll {
+  id: string
+  type: string
+  question: string
+  options: string[]
+  votes: number[]
+  closesAt?: string
+  createdBy?: { name: string }
+}
+
 export default function ChatPage() {
   const user = useAuthStore(s => s.user)
   const token = useAuthStore(s => s.accessToken)
+  const qc = useQueryClient()
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<Message[]>([])
+  const [showPollModal, setShowPollModal] = useState(false)
+  const [pollQuestion, setPollQuestion] = useState('')
+  const [pollType, setPollType] = useState<'VENUE' | 'TIME' | 'CUSTOM'>('CUSTOM')
+  const [pollOptions, setPollOptions] = useState(['', ''])
   const bottomRef = useRef<HTMLDivElement>(null)
 
   const { data: activeMatch } = useQuery<Match | null>({
@@ -49,6 +64,33 @@ export default function ChatPage() {
     queryKey: ['chat', activeMatch?.id],
     queryFn: () => api.get(`/api/groups/${activeMatch!.id}/chat`).then(r => r.data),
     enabled: !!activeMatch?.id,
+  })
+
+  const { data: polls = [] } = useQuery<Poll[]>({
+    queryKey: ['polls', activeMatch?.id],
+    queryFn: () => api.get(`/api/groups/${activeMatch!.id}/polls`).then(r => r.data),
+    enabled: !!activeMatch?.id,
+    refetchInterval: 10000,
+  })
+
+  const createPoll = useMutation({
+    mutationFn: () => api.post(`/api/groups/${activeMatch!.id}/polls`, {
+      type: pollType,
+      question: pollQuestion,
+      options: pollOptions.filter(o => o.trim()),
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['polls', activeMatch?.id] })
+      setShowPollModal(false)
+      setPollQuestion('')
+      setPollOptions(['', ''])
+    },
+  })
+
+  const votePoll = useMutation({
+    mutationFn: ({ pollId, optionIndex }: { pollId: string; optionIndex: number }) =>
+      api.post(`/api/groups/${activeMatch!.id}/polls/${pollId}/vote`, { optionIndex }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['polls', activeMatch?.id] }),
   })
 
   // Load initial messages from API
@@ -139,8 +181,8 @@ export default function ChatPage() {
                   <span style={{ fontSize: 12, color: 'var(--text-3)' }}>{activeMatch.status} · {memberCount} players</span>
                 </div>
               </div>
-              <button style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text-2)', fontSize: 13, fontWeight: 600 }}>
-                {Icons.user} Members
+              <button onClick={() => setShowPollModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 10, border: '1px solid var(--border-2)', background: 'transparent', color: 'var(--text-2)', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                {Icons.poll} Poll
               </button>
             </div>
 
@@ -176,6 +218,34 @@ export default function ChatPage() {
               <div ref={bottomRef} />
             </div>
 
+            {/* Polls */}
+            {polls.length > 0 && (
+              <div style={{ borderTop: '1px solid var(--border-1)', padding: '12px 28px', display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 220, overflow: 'auto' }} className="no-scroll">
+                <div style={{ fontSize: 11, color: 'var(--text-3)', textTransform: 'uppercase', fontWeight: 600, marginBottom: 2 }}>Active Polls</div>
+                {polls.map((poll) => {
+                  const total = poll.votes.reduce((a: number, b: number) => a + b, 0)
+                  return (
+                    <div key={poll.id} style={{ padding: '12px 14px', borderRadius: 14, background: 'var(--bg-1)', border: '1px solid var(--border-2)' }}>
+                      <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>{poll.question}</div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {poll.options.map((opt: string, idx: number) => {
+                          const pct = total > 0 ? Math.round((poll.votes[idx] / total) * 100) : 0
+                          return (
+                            <button key={idx} onClick={() => votePoll.mutate({ pollId: poll.id, optionIndex: idx })} style={{ position: 'relative', padding: '8px 12px', borderRadius: 8, border: '1px solid var(--border-1)', background: 'var(--bg-2)', cursor: 'pointer', textAlign: 'left', overflow: 'hidden' }}>
+                              <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${pct}%`, background: 'rgba(181,255,71,0.15)', transition: 'width 0.3s' }} />
+                              <span style={{ position: 'relative', fontSize: 12, color: 'var(--text-1)', fontWeight: 500 }}>{opt}</span>
+                              <span style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', fontSize: 11, color: 'var(--lime)', fontWeight: 700 }}>{pct}%</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                      <div style={{ fontSize: 10, color: 'var(--text-3)', marginTop: 6 }}>{total} vote{total !== 1 ? 's' : ''}</div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
             {/* Input bar */}
             <div style={{ padding: '14px 28px', borderTop: '1px solid var(--border-1)', display: 'flex', alignItems: 'center', gap: 10 }}>
               <div style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderRadius: 14, background: 'var(--bg-1)', border: '1px solid var(--border-2)' }}>
@@ -200,6 +270,48 @@ export default function ChatPage() {
           </div>
         )}
       </div>
+
+      {/* Poll creation modal */}
+      {showPollModal && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}>
+          <div style={{ width: 400, padding: 28, borderRadius: 24, background: 'var(--bg-1)', border: '1px solid var(--border-2)', boxShadow: '0 24px 60px rgba(0,0,0,0.5)' }}>
+            <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 18 }}>Create Poll</div>
+
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 6, fontWeight: 600, textTransform: 'uppercase' }}>Type</div>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {(['VENUE', 'TIME', 'CUSTOM'] as const).map(t => (
+                  <button key={t} onClick={() => setPollType(t)} style={{ flex: 1, padding: '8px 0', borderRadius: 8, border: `1px solid ${pollType === t ? 'rgba(181,255,71,0.5)' : 'var(--border-1)'}`, background: pollType === t ? 'var(--lime-soft)' : 'var(--bg-2)', color: pollType === t ? 'var(--lime)' : 'var(--text-2)', fontWeight: 600, fontSize: 12, cursor: 'pointer' }}>{t}</button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 6, fontWeight: 600, textTransform: 'uppercase' }}>Question</div>
+              <input value={pollQuestion} onChange={e => setPollQuestion(e.target.value)} placeholder="Where should we play?" style={{ width: '100%', padding: '10px 12px', borderRadius: 10, background: 'var(--bg-2)', border: '1px solid var(--border-1)', color: 'var(--text-1)', fontSize: 14, outline: 'none', boxSizing: 'border-box' }} />
+            </div>
+
+            <div style={{ marginBottom: 18 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-3)', marginBottom: 6, fontWeight: 600, textTransform: 'uppercase' }}>Options</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {pollOptions.map((opt, i) => (
+                  <input key={i} value={opt} onChange={e => { const o = [...pollOptions]; o[i] = e.target.value; setPollOptions(o) }} placeholder={`Option ${i + 1}`} style={{ padding: '10px 12px', borderRadius: 10, background: 'var(--bg-2)', border: '1px solid var(--border-1)', color: 'var(--text-1)', fontSize: 14, outline: 'none' }} />
+                ))}
+                {pollOptions.length < 6 && (
+                  <button onClick={() => setPollOptions([...pollOptions, ''])} style={{ padding: '8px 0', borderRadius: 10, border: '1px dashed var(--border-2)', background: 'transparent', color: 'var(--text-3)', fontSize: 13, cursor: 'pointer' }}>+ Add option</button>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button onClick={() => createPoll.mutate()} disabled={!pollQuestion.trim() || pollOptions.filter(o => o.trim()).length < 2 || createPoll.isPending} style={{ flex: 1, padding: '12px 0', borderRadius: 12, background: 'var(--lime)', color: '#0c1208', fontWeight: 700, fontSize: 14, cursor: 'pointer', border: 'none' }}>
+                {createPoll.isPending ? 'Creating...' : 'Create Poll'}
+              </button>
+              <button onClick={() => setShowPollModal(false)} style={{ padding: '12px 16px', borderRadius: 12, background: 'transparent', border: '1px solid var(--border-2)', color: 'var(--text-2)', fontWeight: 600, cursor: 'pointer' }}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

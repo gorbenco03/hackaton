@@ -40,18 +40,31 @@ export const groupsService = {
       where: { matchId },
       include: {
         user: {
-          select: { id: true, name: true, username: true, avatarUrl: true, bio: true },
-          include: { sportProfiles: { include: { sport: true } } },
+          select: {
+            id: true,
+            name: true,
+            username: true,
+            avatarUrl: true,
+            bio: true,
+            sportProfiles: { include: { sport: true } },
+          },
         },
       },
     });
   },
 
   async getPolls(matchId: string) {
-    return prisma.poll.findMany({
+    const polls = await prisma.poll.findMany({
       where: { matchId },
       include: { votes: true },
       orderBy: { id: 'desc' },
+    });
+    return polls.map((poll) => {
+      const options = poll.options as string[];
+      const votes = options.map((_: string, idx: number) =>
+        poll.votes.filter((v) => v.optionIndex === idx).length
+      );
+      return { ...poll, options, votes };
     });
   },
 
@@ -61,10 +74,10 @@ export const groupsService = {
     options: string[];
     closesAt?: Date;
   }) {
-    const captain = await prisma.groupMember.findFirst({
-      where: { matchId, userId, role: 'CAPTAIN' },
+    const member = await prisma.groupMember.findFirst({
+      where: { matchId, userId },
     });
-    if (!captain) throw new AppError('Only captain can create polls', 403);
+    if (!member) throw new AppError('Only match members can create polls', 403);
 
     const chat = await prisma.chat.findUnique({ where: { matchId } });
 

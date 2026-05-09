@@ -5,6 +5,9 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { AuthRequest } from '../middleware/auth';
 import { AppError } from '../middleware/errorHandler';
 import { confirmationQueue } from '../jobs/queue';
+import { getIo } from '../lib/io';
+
+let matchingRunning = false;
 
 export const matchesController = {
   getActive: asyncHandler(async (req: AuthRequest, res: Response) => {
@@ -17,7 +20,7 @@ export const matchesController = {
         match: {
           include: {
             sport: true,
-            members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+            members: { include: { user: { select: { id: true, name: true, avatarUrl: true, latitude: true, longitude: true, city: true } } } },
             event: true,
           },
         },
@@ -31,7 +34,7 @@ export const matchesController = {
       where: { id: req.params.id },
       include: {
         sport: true,
-        members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } },
+        members: { include: { user: { select: { id: true, name: true, avatarUrl: true, latitude: true, longitude: true, city: true } } } },
         event: true,
         chat: true,
       },
@@ -52,6 +55,21 @@ export const matchesController = {
       data: { confirmStatus: 'CONFIRMED', confirmedAt: new Date() },
     });
 
+    // Check if all members have confirmed — if so, process immediately
+    const match = await prisma.match.findUnique({
+      where: { id },
+      include: { members: true, sport: true },
+    });
+    if (match && match.status === 'FORMING') {
+      const allMembers = match.members;
+      const confirmedCount = allMembers.filter(m => m.confirmStatus === 'CONFIRMED').length;
+      const pendingCount = allMembers.filter(m => m.confirmStatus === 'PENDING').length;
+      // Process immediately if all have responded or enough have confirmed
+      if (pendingCount === 0 || confirmedCount >= match.sport.minPlayers) {
+        await matchingService.handleConfirmationTimeout(id, getIo() ?? undefined);
+      }
+    }
+
     res.json({ message: 'Confirmed' });
   }),
 
@@ -66,7 +84,13 @@ export const matchesController = {
 
   triggerMatching: asyncHandler(async (req: AuthRequest, res: Response) => {
     if (process.env.NODE_ENV === 'production') throw new AppError('Not available in production', 403);
-    await matchingService.runMatchingCycle();
-    res.json({ message: 'Matching cycle triggered' });
+    if (matchingRunning) { res.json({ message: 'Matching already running, please wait' }); return; }
+    matchingRunning = true;
+    try {
+      await matchingService.runMatchingCycle(getIo() ?? undefined);
+      res.json({ message: 'Matching cycle triggered' });
+    } finally {
+      matchingRunning = false;
+    }
   }),
 };

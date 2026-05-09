@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Sidebar } from '../components/layout/Sidebar'
@@ -5,6 +6,19 @@ import { Avatar } from '../components/ui/Avatar'
 import { Icons } from '../components/ui/Icons'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/authStore'
+
+function downloadIcs(title: string, venue: string) {
+  const start = new Date(Date.now() + 3 * 60 * 60 * 1000)
+  const end = new Date(start.getTime() + 90 * 60000)
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ShowUp2Move//EN', 'BEGIN:VEVENT',
+    `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`, `SUMMARY:${title}`,
+    `LOCATION:${venue}`, 'DESCRIPTION:Organized via ShowUp2Move', 'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n')
+  const blob = new Blob([ics], { type: 'text/calendar' })
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob)
+  a.download = 'showup-match.ics'; a.click()
+}
 
 const SKILL_COLOR: Record<string, string> = {
   ADVANCED: 'var(--lime)',
@@ -49,6 +63,7 @@ export default function MatchDetailPage() {
   const myMember = members.find((m: any) => m.userId === user?.id)
   const isConfirmed = myMember?.confirmStatus === 'CONFIRMED'
   const isDeclined = myMember?.confirmStatus === 'DECLINED'
+  const isCaptain = myMember?.role === 'CAPTAIN'
 
   const sportIcon = match?.sport?.icon || 'basketball'
   const sportEmoji = SPORT_EMOJI[sportIcon] || '🏅'
@@ -57,6 +72,14 @@ export default function MatchDetailPage() {
   const captain = members.find((m: any) => m.role === 'CAPTAIN')
   const captainName = captain?.user?.name || 'TBD'
   const captainInitials = captainName.split(' ').map((n: string) => n[0]).join('').slice(0, 2)
+
+  const [coords] = useState<{ lat: number; lng: number }>({ lat: 44.4268, lng: 26.1025 })
+  const { data: weather } = useQuery({
+    queryKey: ['weather', coords.lat, coords.lng],
+    queryFn: () => api.get(`/api/weather?lat=${coords.lat}&lng=${coords.lng}`).then(r => r.data),
+    retry: false,
+    staleTime: 1000 * 60 * 30,
+  })
 
   return (
     <div style={{ width: '100%', height: '100%', background: 'var(--bg-0)', display: 'flex' }}>
@@ -76,6 +99,14 @@ export default function MatchDetailPage() {
             </div>
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
+            {isCaptain && (
+              <button onClick={() => navigate(`/app/venues/${id}`)} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, background: 'rgba(255,203,71,0.12)', color: 'var(--gold)', border: '1px solid rgba(255,203,71,0.3)', fontWeight: 600, fontSize: 13 }}>
+                {Icons.pin} Choose venue
+              </button>
+            )}
+            <button onClick={() => downloadIcs(`${sportName} Match`, 'TBD')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, background: 'var(--bg-2)', color: 'var(--text-2)', border: '1px solid var(--border-2)', fontWeight: 600, fontSize: 13 }}>
+              {Icons.calendar} Calendar
+            </button>
             <button onClick={() => navigate('/app/chat')} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 18px', borderRadius: 12, background: 'var(--blue-soft)', color: 'var(--blue)', border: '1px solid rgba(110,168,255,0.3)', fontWeight: 600, fontSize: 13 }}>
               {Icons.chat} Open chat
             </button>
@@ -154,8 +185,12 @@ export default function MatchDetailPage() {
             <div style={{ padding: 20, borderRadius: 18, background: 'var(--bg-1)', border: '1px solid var(--border-1)', display: 'flex', alignItems: 'center', gap: 16 }}>
               <div style={{ width: 48, height: 48, borderRadius: 14, background: 'var(--blue-soft)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue)', fontSize: 24 }}>⛅</div>
               <div>
-                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>22°C · Partly cloudy</div>
-                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>Good for outdoor sports</div>
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2 }}>
+                  {weather ? `${Math.round(weather.temp)}°C · ${weather.description}` : '22°C · Partly cloudy'}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-3)' }}>
+                  {weather ? `Humidity ${weather.humidity}% · Wind ${weather.windSpeed} m/s` : 'Good for outdoor sports'}
+                </div>
               </div>
             </div>
           </div>

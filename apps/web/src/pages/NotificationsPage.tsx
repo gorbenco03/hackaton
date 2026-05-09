@@ -5,7 +5,7 @@ import { TopBar } from '../components/layout/TopBar'
 import { Icons } from '../components/ui/Icons'
 import { api } from '../lib/api'
 
-type NotifType = 'MATCH_FOUND' | 'CAPTAIN_ASSIGNED' | 'EVENT_CONFIRMED' | 'SHOW_UP_TODAY' | 'POLL_CREATED' | 'ACHIEVEMENT_UNLOCKED'
+type NotifType = 'MATCH_FOUND' | 'MATCH_CONFIRMED' | 'CAPTAIN_ASSIGNED' | 'EVENT_CONFIRMED' | 'SHOW_UP_TODAY' | 'POLL_CREATED' | 'ACHIEVEMENT_UNLOCKED'
 
 interface Notification {
   id: string
@@ -26,8 +26,9 @@ const MOCK_NOTIFS: Notification[] = [
   { id: '6', type: 'ACHIEVEMENT_UNLOCKED', title: 'Achievement unlocked!', body: 'You earned "7-Day Streak" — active 7 days in a row. +200 pts.', isRead: true, createdAt: new Date(Date.now() - 24 * 3600000).toISOString() },
 ]
 
-const NOTIF_CONFIG: Record<NotifType, { icon: React.ReactNode; color: string; bg: string }> = {
+const NOTIF_CONFIG: Record<string, { icon: React.ReactNode; color: string; bg: string }> = {
   MATCH_FOUND:          { icon: Icons.spark,    color: 'var(--lime)',   bg: 'var(--lime-soft)' },
+  MATCH_CONFIRMED:      { icon: Icons.check,    color: 'var(--success)', bg: 'rgba(74,222,128,0.12)' },
   CAPTAIN_ASSIGNED:     { icon: Icons.crown,    color: 'var(--gold)',   bg: 'var(--gold-soft)' },
   EVENT_CONFIRMED:      { icon: Icons.check,    color: 'var(--success)', bg: 'rgba(74,222,128,0.12)' },
   SHOW_UP_TODAY:        { icon: Icons.flame,    color: 'var(--orange)', bg: 'var(--orange-soft)' },
@@ -85,7 +86,7 @@ export default function NotificationsPage() {
           {/* Notification list */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 720 }}>
             {notifs?.map((n) => {
-              const cfg = NOTIF_CONFIG[n.type]
+              const cfg = NOTIF_CONFIG[n.type] || NOTIF_CONFIG['MATCH_FOUND']
               return (
                 <div
                   key={n.id}

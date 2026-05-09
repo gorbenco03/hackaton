@@ -9,5 +9,7 @@ router.use(requireAuth);
 router.post('/', eventsController.create);
 router.put('/:id', eventsController.update);
 router.delete('/:id', eventsController.cancel);
+router.post('/:id/join', eventsController.join);
+router.post('/:id/leave', eventsController.leave);
 
 export default router;

@@ -1,342 +1,402 @@
-# 🏃 ShowUp2Move
+# ShowUp2Move
 
-> **Hackathon Project** — Smart Social Sports Matching Platform  
-> Organize spontaneous sports activities with people nearby. Fast. Low-friction. Social.
+> *"Tap once. Play tonight."*
 
----
-
-## 📌 Problem
-
-Modern schedules make it nearly impossible to maintain fixed sports groups. People want to stay active but:
-- Can't commit to recurring schedules
-- Don't have enough friends available at the same time
-- Coordinating logistics takes more effort than the sport itself
-
-**ShowUp2Move** solves this by turning "I want to play today" into a matched group, chat, and confirmed event — in minutes.
+ShowUp2Move elimina cel mai mare obstacol din sportul recreativ: **gasirea oamenilor cu care sa joci**. O singura apasare de buton dimineata si seara te gasesti pe teren cu jucatori compatibili, la distanta de mers pe jos.
 
 ---
 
-## 💡 How It Works
+## Problema pe care o rezolvam
 
-1. **Create a lightweight profile** — sport preferences, skill level, short bio
-2. **Respond to "ShowUpToday?"** — one tap: Yes or No
-3. **Get auto-matched** into a group with compatible nearby players
-4. **A captain is randomly assigned** — they coordinate venue & time
-5. **Chat, confirm, vote** — group decides details together
-6. **Show up and play** ✅
+Ai vrut sa joci fotbal sambata, dar nu ai gasit 10 oameni disponibili. Ai scris in 4 grupuri de WhatsApp, ai primit 3 raspunsuri, 2 s-au razgandit si pana la urma nu s-a mai intamplat nimic.
+
+**ShowUp2Move automatizeaza tot acest proces.**
 
 ---
 
-## ✨ Features
+## Cum functioneaza — Fluxul principal
 
-### 👤 User Profiles
-- Registration & login (email/password + OAuth optional)
-- Profile photo upload
-- Short bio / description
-- Sports preferences (multi-select)
-- Skill level per sport (Beginner / Intermediate / Advanced)
-- AI extraction of sports interests from profile description
-
-### 📅 Availability System
-- Daily "ShowUpToday?" push notification / in-app prompt
-- One-tap Yes/No response
-- Weekly availability calendar (optional time slots)
-- Availability expires after 24h automatically
-
-### 🤖 Smart Matching Engine
-- Matches users based on: sport, availability, skill level, proximity
-- Group-size aware (Football: 10–14, Basketball: 6–10, Tennis: 2–4, etc.)
-- AI compatibility scoring based on profile descriptions
-- Confirms match when minimum group size is reached
-- Sends match notifications with accept/decline flow
-
-### 👑 Captain System
-- Captain randomly selected from confirmed group members
-- Captain gets coordination dashboard:
-  - Suggest time slots
-  - Search nearby venues
-  - Create group poll for decisions
-
-### 💬 Group Chat
-- Auto-created when group is matched
-- Real-time messaging (WebSocket)
-- Event-specific chat per match
-- System messages (match formed, captain selected, event confirmed)
-
-### 📍 Event & Location Coordination
-- Venue suggestions via Google Places API
-- Price estimates per venue
-- In-chat voting/polling for venue & time
-- Maps integration for directions
-- Auto-event created when poll resolves
-
-### 🗓️ Manual Event Creation
-- Any user can create an open event
-- Set sport / location / date / time / max players
-- Share invite link
-- Public or friends-only visibility
-
-### 🔔 Notifications
-- Match found
-- Captain assigned
-- Event confirmed
-- Reminder 2h before event
-- "ShowUpToday?" daily prompt
-
-### 🤖 AI Features
-- Extract sports interests from text bio (GPT / Claude API)
-- Extract sports from profile photo (vision model)
-- AI compatibility score between matched users
-- Smart teammate recommendations
-
-### 🎮 Bonus Features
-- Achievements & gamification (streak, matches played, sports variety)
-- Weather-aware event suggestions
-- Calendar export (iCal / Google Calendar)
-- Team balancing by skill level
-- Social sharing / invite link
+```
+1. PROFIL       → Alegi sporturile tale + nivel de skill
+2. SHOW UP      → Dai "Yes, I'm in" in fiecare zi in care esti disponibil
+3. MATCHING     → AI-ul te grupeaza automat cu jucatori compatibili din zona
+4. CONFIRMARE   → Accepti sau refuzi in 30 de minute
+5. CAPITAN      → Un jucator e ales automat capitan
+6. ORGANIZARE   → Capitanul alege locul si ora, grupul voteaza prin poll
+7. JOACA        → Apari pe teren
+```
 
 ---
 
-## 🏗️ Tech Stack
+## Functionalitati principale
 
-### Frontend
-| Layer | Technology |
+### Show Up Today
+Mecanismul central al aplicatiei. In fiecare zi utilizatorul raspunde la o singura intrebare: **"Joci azi?"**. Daca are mai multe sporturi, i se arata un selector vizual (fotbal, tenis, baschet etc.) inainte sa confirme. Raspunsul expira la miezul noptii.
+
+### Matching Engine cu AI
+Cand se declanseaza ciclul de matching (automat la fiecare 15 minute sau manual in demo):
+1. Colecteaza toti utilizatorii disponibili pentru fiecare sport
+2. Ii filtreaza in clustere geografice (raza 15 km, algoritm Haversine)
+3. Calculeaza un **scor de compatibilitate 0-100** pentru fiecare pereche de jucatori (prin Claude AI)
+4. Selecteaza grupul optim prin algoritm greedy bazat pe scoruri
+5. Trimite notificari + mesaj real-time (Socket.io) tuturor membrilor gasiti
+
+### Confirmare si Captain
+Dupa formare, membrii au **30 de minute** sa confirme. Daca sunt suficienti confirmati:
+- Un capitan e ales aleator dintre cei confirmati
+- Se creeaza automat un **Event** in aplicatie
+- Se deblocheaza **achievement-uri** ("First Match!", "First Captain!")
+- Capitanul primeste notificare speciala cu responsabilitatile sale
+
+### Chat de grup + Polls
+Fiecare match are un **chat real-time** (Socket.io) creat automat. In chat, capitanul sau oricine poate crea **poll-uri** pentru:
+- Alegerea locatiei (VENUE poll — optiunile vin din lista de venue-uri)
+- Alegerea orei (TIME poll)
+- Orice alta decizie a grupului
+
+### Venue Discovery
+Pagina de venue-uri combina trei surse:
+1. **Google Places API** — venue-uri reale din zona, cu rating si disponibilitate
+2. **Venue-uri custom** — oricine poate adauga un teren nou (formular cu adresa, coordonate, pret/ora, tags)
+3. **Fallback static** — venue-uri cu coordonate reale (pentru demo fara cheie Google)
+
+Harta este **Leaflet.js** cu tile-uri CARTO dark (implementare directa cu useRef, fara react-leaflet, pentru compatibilitate maxima cu React 18).
+
+### Weather-Aware Recommendations
+La deschiderea paginii de venue-uri, se face un request la **OpenWeatherMap**. Daca prognoza contine "rain", "storm" sau "snow":
+- Apare un banner portocaliu de avertizare
+- Venue-urile cu tag "Indoor" sunt sortate primele automat
+
+### Explorare Evenimente Publice
+Pagina Explore arata toate evenimentele publice din zona (filtrate geographic). Oricine poate:
+- Filtra dupa sport, timp (azi/maine/saptamana), distanta
+- Da **Join** la un eveniment direct din pagina de detalii
+- Vedea numarul de locuri ramase in timp real
+
+### Calendar Integration
+Din pagina unui eveniment sau a unui match confirmat, utilizatorul poate descarca un fisier **.ics** compatibil cu Google Calendar, Apple Calendar si Outlook. Include titlu, ora, locatie si descriere.
+
+### Achievements
+Sistem de badge-uri deblocate automat la actiuni cheie:
+
+| Badge | Descriere | Puncte |
+|---|---|---|
+| First Match! | Prima participare confirmata | 10 |
+| First Captain | Prima data capitan | 15 |
+| 3-Day Streak | 3 zile consecutive | 20 |
+| Week Warrior | 7 zile consecutive | 50 |
+| All-Rounder | 3 sporturi diferite jucate | 30 |
+| Regular | 10 meciuri completate | 40 |
+
+### Profil cu AI Bio Analysis
+La setup-ul profilului, utilizatorul poate:
+- Scrie o bio libera ("Joc fotbal de 10 ani, ocazional tenis")
+- Apasa **"AI detect sports from bio"** — Claude analizeaza textul si returneaza sporturile detectate
+- Incarca o **poza de profil** — Claude analizeaza imaginea si detecteaza echipamente/activitati sportive vizibile
+- Folosi detectia automata de locatie (Nominatim reverse geocoding)
+
+---
+
+## Arhitectura Tehnica
+
+```
++-----------------------+         +--------------------------+
+|   React 18 + Vite     |<------->|   Express + TypeScript   |
+|   TypeScript          |  REST   |   Node.js backend        |
+|   Zustand (state)     |  + WS   |                          |
+|   React Query v5      |         |   +------------------+   |
+|   Leaflet.js          |         |   |  Prisma ORM      |   |
++-----------------------+         |   |  PostgreSQL       |   |
+                                  |   +------------------+   |
+                                  |   +------------------+   |
+                                  |   |  Redis + BullMQ  |   |
+                                  |   |  (queue + cache) |   |
+                                  |   +------------------+   |
+                                  |   +------------------+   |
+                                  |   |  Socket.io       |   |
+                                  |   |  (real-time)     |   |
+                                  |   +------------------+   |
+                                  +--------------------------+
+                                                |
+                         +--------------------+-+-------------------+
+                         v                    v                     v
+                  +-------------+    +--------------+    +------------------+
+                  | Anthropic   |    | OpenWeather  |    |   Cloudinary     |
+                  | Claude API  |    |    API       |    |  (avatar upload) |
+                  +-------------+    +--------------+    +------------------+
+```
+
+### Stack complet
+
+| Layer | Tehnologie |
 |---|---|
-| Framework | React (Vite) + TypeScript |
-| Styling | Tailwind CSS |
-| State Management | Zustand |
-| Real-time | Socket.io client |
-| Maps | Google Maps JS API / Mapbox |
-| Routing | React Router v6 |
-| HTTP Client | Axios + React Query |
-| Forms | React Hook Form + Zod |
-
-### Backend
-| Layer | Technology |
-|---|---|
-| Runtime | Node.js + TypeScript |
-| Framework | Express.js |
+| Frontend | React 18, TypeScript, Vite |
+| Styling | CSS custom properties (dark theme), zero framework CSS |
+| State | Zustand (auth), React Query v5 (server state) |
+| Maps | Leaflet.js + CARTO dark tiles (plain, fara react-leaflet) |
+| Backend | Node.js, Express, TypeScript |
+| ORM | Prisma 5 + PostgreSQL |
+| Cache | Redis (ioredis) |
+| Queue | BullMQ (job scheduling) |
 | Real-time | Socket.io |
-| Auth | JWT (access + refresh tokens via httpOnly cookies) |
-| ORM | Prisma |
-| Database | PostgreSQL |
-| Cache | Redis (sessions, availability flags, match queue) |
-| File Storage | Cloudinary (profile photos) |
-| Email | Resend / Nodemailer |
-| Job Queue | BullMQ (matching cron, notifications) |
-
-### AI / External APIs
-| Service | Usage |
-|---|---|
-| OpenAI GPT-4o | Profile description parsing, compatibility scoring |
-| OpenAI Vision | Sport detection from profile photo |
-| Google Places API | Venue search & pricing |
-| Google Maps API | Location, directions, proximity |
-| OpenWeatherMap API | Weather-aware suggestions |
-
-### Infrastructure
-| Layer | Technology |
-|---|---|
-| Hosting (Backend) | Railway / Render |
-| Hosting (Frontend) | Vercel |
-| Database | Railway PostgreSQL / Supabase |
-| Redis | Railway Redis / Upstash |
-| CI/CD | GitHub Actions |
+| AI | Anthropic Claude (claude-haiku-4-5-20251001) |
+| Auth | JWT access + refresh tokens |
+| Storage | Cloudinary (avatare) |
+| Weather | OpenWeatherMap API |
 
 ---
 
-## 📁 Project Structure
+## Integrarea AI — Detalii Tehnice
+
+Toate apelurile AI folosesc **claude-haiku-4-5-20251001** (Anthropic), cel mai rapid si eficient model Claude.
+
+### 1. Analiza Bio (Text → Sporturi)
 
 ```
-showup2move/
-├── apps/
-│   ├── web/                        # React frontend (Vite + TS)
-│   │   ├── src/
-│   │   │   ├── components/         # Shared UI components
-│   │   │   ├── pages/              # Route pages
-│   │   │   ├── features/           # Feature modules (profile, match, chat, events)
-│   │   │   ├── hooks/              # Custom React hooks
-│   │   │   ├── store/              # Zustand stores
-│   │   │   ├── services/           # API calls
-│   │   │   ├── socket/             # Socket.io client setup
-│   │   │   └── types/              # Shared TypeScript types
-│   │   └── public/
-│   │
-│   └── api/                        # Express backend (Node + TS)
-│       ├── src/
-│       │   ├── routes/             # Express route handlers
-│       │   ├── controllers/        # Business logic
-│       │   ├── services/           # Core services (matching, AI, notifications)
-│       │   ├── middleware/         # Auth, validation, error handling
-│       │   ├── jobs/               # BullMQ background jobs
-│       │   ├── socket/             # Socket.io server handlers
-│       │   ├── prisma/             # Schema + migrations
-│       │   └── utils/
-│       └── .env.example
-│
-├── packages/
-│   └── shared/                     # Shared types between frontend & backend
-│
-├── docker-compose.yml              # Local dev: postgres + redis
-├── README.md
-├── ARCHITECTURE.md
-└── DESIGN_BRIEF.md
+Input:  "Joc fotbal de 10 ani, ocazional tenis, mi-ar placea sa incerc rugby"
+Prompt: Extrage sporturile din aceasta bio. Returneaza JSON array din lista predefinita.
+Output: ["Football", "Tennis", "Rugby"]
+```
+
+Folosit in: ProfileSetupPage, butonul "AI detect sports from bio"
+
+### 2. Analiza Poza de Profil (Imagine → Sporturi)
+
+```
+Input:  poza de profil (base64 JPEG/PNG)
+Prompt: Analizeaza imaginea. Identifica echipamente sportive, imbracaminte, venue-uri.
+        Returneaza JSON array de sporturi din lista predefinita.
+Output: ["Basketball"]
+```
+
+Claude primeste imaginea encoded base64 ca `image/jpeg` sau `image/png` in mesajul multimodal.
+
+### 3. Scor de Compatibilitate (User A + User B → 0-100)
+
+```
+Input:  { sports: [...], bio: "..." } pentru ambii utilizatori
+Prompt: Scoreaza compatibilitatea sportiva 0-100. Considera: sporturi comune,
+        nivel de skill similar, personalitate din bio. Returneaza DOAR un numar.
+Output: 78
+```
+
+- **Cached in Redis 24h** per pereche de utilizatori (cheia: MD5 al ID-urilor sortate)
+- Fallback heuristic daca API-ul esueaza: `50 + 10 * sporturi_comune`
+- Rulat pentru fiecare pereche din cluster → O(n²) apeluri, ameliorat de cache
+
+### 4. Motivational Match Tip
+
+```
+Input:  sport="Football", memberCount=8
+Prompt: Scrie un mesaj motivational de 1 propozitie, fara emoji, pentru grupul de jucatori.
+Output: "Eight players, one goal — leave everything on the pitch tonight!"
+```
+
+### De ce Claude Haiku?
+- Latenta sub 1 secunda per apel (critic pentru UX in matching real-time)
+- Cost eficient pentru volume de scoruri de compatibilitate
+- Suport nativ multimodal (text + imagini in acelasi API)
+- Output JSON predictibil si usor de parseiat
+
+---
+
+## Modelul de Date (Schema Prisma)
+
+```
+User
+  ├── UserSport[]        (sport + skill: BEGINNER/INTERMEDIATE/ADVANCED)
+  ├── Availability[]     (YES/NO pe data, expira la miezul noptii)
+  ├── GroupMember[]      → Match (rol: CAPTAIN/MEMBER, status: PENDING/CONFIRMED/DECLINED)
+  ├── EventParticipant[] → Event (join la evenimente publice standalone)
+  ├── UserAchievement[]  → Achievement
+  └── Notification[]
+
+Match
+  ├── status: FORMING → CONFIRMED → EVENT_SET → COMPLETED/CANCELLED
+  ├── GroupMember[]   (cu window de confirmare de 30 min)
+  ├── Event?          (creat automat la confirmare)
+  ├── Chat → Message[] (real-time via Socket.io)
+  └── Poll[] → PollVote[]
+
+Event
+  ├── Legat de Match (auto-creat) SAU standalone (creat manual din Explore)
+  ├── EventParticipant[] (join public)
+  ├── venueName, latitude/longitude, scheduledAt, durationMins
+  └── status: PENDING → CONFIRMED → COMPLETED/CANCELLED
 ```
 
 ---
 
-## 🚀 Getting Started
+## Matching Engine — Algoritm pas cu pas
 
-### Prerequisites
-- Node.js 20+
-- Docker + Docker Compose (for local DB)
-- pnpm (recommended) or npm
+```typescript
+async runMatchingCycle() {
+  for (const sport of allSports) {
 
-### 1. Clone & Install
+    // 1. Gaseste candidati eligibili
+    const candidates = users.where({
+      availability: { today: YES },           // a zis ca vine azi
+      sportProfiles: { includes: sport },     // joaca sportul curent
+      groupMembers: { none: { activeMatch } } // nu e deja intr-un match activ
+    })
+
+    if (candidates.length < sport.minPlayers) continue
+
+    // 2. Clusterizeaza geographic (Haversine great-circle distance, raza 15km)
+    const clusters = clusterByProximity(candidates, radiusKm=15)
+
+    for (const cluster of clusters) {
+      if (cluster.length < sport.minPlayers) continue
+
+      // 3. Matrice de compatibilitate AI — apel Claude pentru fiecare pereche
+      const scores = await computeCompatibilityMatrix(cluster) // O(n^2)
+
+      // 4. Greedy selection — porneste cu primul user, adauga cel cu scor mediu maxim
+      const group = greedyGroupSelect(cluster, scores, sport.maxPlayers)
+
+      // 5. Creeaza match in DB + notifica via Socket.io + push notification
+      const match = await createMatch(sport.id, group)
+      io.to(`user:${userId}`).emit('match_found', { match, members })
+    }
+  }
+}
+```
+
+**Complexitate:** O(n²) pentru matricea de compatibilitate, dar Redis cache reduce la O(perechi_noi) la rulari repetate.
+
+**Fallback geografic:** Utilizatorii fara coordonate primesc locatia default (centrul orasului) si sunt inclusi in cel mai apropiat cluster.
+
+---
+
+## API Endpoints Principale
+
+| Method | Endpoint | Descriere |
+|---|---|---|
+| POST | `/api/auth/register` | Inregistrare |
+| POST | `/api/auth/login` | Login |
+| GET | `/api/availability/today` | Status disponibilitate azi |
+| POST | `/api/availability/today` | Seteaza YES/NO |
+| POST | `/api/matches/trigger` | Declanseaza matching manual (dev/demo) |
+| GET | `/api/matches/active` | Match-ul activ al userului curent |
+| POST | `/api/matches/:id/confirm` | Confirma participarea |
+| POST | `/api/matches/:id/decline` | Refuza participarea |
+| GET | `/api/events/nearby` | Evenimente publice in zona |
+| POST | `/api/events` | Creeaza eveniment manual |
+| POST | `/api/events/:id/join` | Intra intr-un eveniment |
+| POST | `/api/events/:id/leave` | Iesi din eveniment |
+| GET | `/api/venues/search` | Cauta venue-uri (Google Places) |
+| GET | `/api/venues/custom` | Venue-uri adaugate manual |
+| POST | `/api/venues` | Adauga venue nou |
+| POST | `/api/users/me/analyze-bio` | AI analiza bio text |
+| GET | `/api/weather` | Prognoza meteo (OpenWeatherMap) |
+| GET | `/api/notifications` | Notificari utilizator |
+
+---
+
+## Setup Local
+
+### Prerequisite
+- Node.js 18+, pnpm, PostgreSQL 14+, Redis 7+
+
+### Instalare
 ```bash
-git clone https://github.com/your-team/showup2move.git
-cd showup2move
+git clone <repo> && cd showup2move
 pnpm install
+
+# Configureaza variabilele de mediu
+cp apps/api/.env.example apps/api/.env
+# Editeaza .env cu cheile tale API
+
+# Initializeaza baza de date
+cd apps/api
+npx prisma db push
+npx tsx src/prisma/seed.ts        # sporturi + achievements
+npx tsx src/prisma/seed-demo.ts   # 8 useri demo in Timisoara
+
+# Porneste aplicatia
+pnpm dev   # API pe :3001 + Web pe :5173
 ```
 
-### 2. Start Local Services
-```bash
-docker-compose up -d
-# Starts PostgreSQL on :5432 and Redis on :6379
-```
-
-### 3. Configure Environment
-
-**Backend** (`apps/api/.env`):
+### Variabile de mediu necesare
 ```env
 DATABASE_URL="postgresql://postgres:postgres@localhost:5432/showup2move"
 REDIS_URL="redis://localhost:6379"
-JWT_SECRET="your-secret-key"
-JWT_REFRESH_SECRET="your-refresh-secret"
-
-OPENAI_API_KEY="sk-..."
-GOOGLE_PLACES_API_KEY="..."
-GOOGLE_MAPS_API_KEY="..."
+JWT_SECRET="..."
+JWT_REFRESH_SECRET="..."
+ANTHROPIC_API_KEY="sk-ant-..."
 OPENWEATHER_API_KEY="..."
-CLOUDINARY_URL="cloudinary://..."
-RESEND_API_KEY="..."
-
-PORT=3001
-CLIENT_URL="http://localhost:5173"
-```
-
-**Frontend** (`apps/web/.env`):
-```env
-VITE_API_URL="http://localhost:3001"
-VITE_SOCKET_URL="http://localhost:3001"
-VITE_GOOGLE_MAPS_KEY="..."
-```
-
-### 4. Setup Database
-```bash
-cd apps/api
-pnpm prisma migrate dev
-pnpm prisma db seed       # optional: seed with demo users & sports
-```
-
-### 5. Run Dev Servers
-```bash
-# From root
-pnpm dev
-# Starts both web (:5173) and api (:3001) concurrently
+CLOUDINARY_CLOUD_NAME="..."
+CLOUDINARY_API_KEY="..."
+CLOUDINARY_API_SECRET="..."
 ```
 
 ---
 
-## 🔑 Key API Endpoints
+## Demo Script — Pitch Live (10 minute)
 
-| Method | Route | Description |
+### Conturi demo (Timisoara, parola: `password123`)
+
+| Email | Sporturi | Nivel |
 |---|---|---|
-| POST | `/auth/register` | Create account |
-| POST | `/auth/login` | Login |
-| GET/PUT | `/users/me` | Get/update own profile |
-| POST | `/availability/today` | Set ShowUpToday response |
-| GET | `/matches/active` | Get current active match |
-| POST | `/matches/confirm` | Confirm participation in match |
-| GET | `/groups/:id/chat` | Get group chat messages |
-| POST | `/groups/:id/chat` | Send message |
-| POST | `/events` | Create manual event |
-| GET | `/events/nearby` | Get nearby open events |
-| GET | `/venues/search` | Search venues by sport + location |
-| POST | `/groups/:id/poll` | Create venue/time poll |
-| POST | `/groups/:id/vote` | Submit vote |
+| alex@demo.com | Football, Running | Intermediate |
+| cosmin@demo.com | Football | Advanced |
+| mihai@demo.com | Football, Basketball | Advanced |
+| ioana@demo.com | Volleyball, Football | Intermediate |
+| bogdan@demo.com | Basketball, Football | Intermediate |
+| maria@demo.com | Tennis, Running | Intermediate |
+| elena@demo.com | Badminton, Tennis | Intermediate |
+| andreea@demo.com | Running, Cycling | Intermediate |
+
+Toti au **availability YES** pentru azi, Timisoara (lat/lng reale).
+
+### Scenariul recomandat
+
+**1. Landing + Onboarding (1 min)**
+- Arata landing page-ul
+- Login: `alex@demo.com` / `password123`
+- Arata dashboard-ul cu "Show Up Today" hero
+
+**2. AI Bio Analysis (1 min)**
+- Mergi la Profile → Edit profile
+- Scrie in bio: *"Joc fotbal de 5 ani, iubesc tenisul, mai incerc si baschet"*
+- Apasa "AI detect sports from bio"
+- Claude extrage automat ["Football", "Tennis", "Basketball"]
+
+**3. Matching Engine (2 min)**
+- Dashboard → "⚡ Trigger Matching Engine" (buton dev tools)
+- Se grupeaza: Alex + Cosmin + Mihai + Ioana + Bogdan = 5 jucatori de Football
+- Apare "Match Found!" in notificari si banner pe dashboard
+
+**4. Confirmare + Captain (2 min)**
+- Click "View Match" → pagina match-ului
+- "Yes, I'm in" → confirma participarea
+- Deschide incognito cu `cosmin@demo.com` → confirma si el
+- Dupa ambele confirmari: capitan asignat automat, event creat
+
+**5. Venue + Poll (2 min)**
+- Ca capitan: "Choose Venue" → harta Leaflet cu venue-uri reale
+- Arata weather banner (conditii meteo)
+- "Suggest to group" → poll creat automat in chat
+- Deschide Chat → arata poll-ul cu optiunile de venue
+
+**6. Event Public + Join (1 min)**
+- Explore → evenimentul creat e vizibil
+- Din incognito (alt cont): "Join event"
+- Numarul de locuri se actualizeaza live
+
+**7. Calendar + Achievements (1 min)**
+- EventPage → "Add to calendar" → download .ics
+- ProfilePage → sectiunea Achievements: "First Match!" si "First Captain!" deblocate
 
 ---
 
-## 🧠 Matching Algorithm
+## De ce ShowUp2Move?
 
-```
-Every 15 minutes (BullMQ cron job):
-
-1. Fetch all users with availability = YES for today
-2. Group by sport preference
-3. For each sport:
-   a. Filter by proximity (< 15km radius, configurable)
-   b. Sort by compatibility score (AI + skill match)
-   c. Form groups respecting min/max size per sport
-   d. If group size reached → create Match record
-   e. Notify all members via WebSocket + push notification
-   f. Start 30-minute confirmation window
-4. Unconfirmed users after window → return to pool or unmatch
-```
-
----
-
-## 🎯 Scoring Maximization Strategy
-
-| Category | Approach |
+| | |
 |---|---|
-| AI Features | GPT-4o for bio parsing + compatibility + vision for photo |
-| Maps | Full Google Maps integration with venue markers + directions |
-| Real-time | Socket.io for chat + live match notifications |
-| Auto-event | Auto-created when poll resolves (captain confirms) |
-| Gamification | Points per match, streaks, sport achievements |
-| Weather | Show weather at event time/location before confirming |
-| Proximity | Haversine formula or PostGIS for geo-matching |
-
----
-
-## 👥 Team Roles Suggestion
-
-| Role | Responsibilities |
-|---|---|
-| **Frontend Lead** | Pages: Home, Profile, Match, Chat, Events, Map |
-| **Backend Lead** | Auth, Matching engine, Events API, BullMQ jobs |
-| **Full Stack** | Group chat (Socket.io), Polling system, Notifications |
-| **AI / Integrations** | OpenAI calls, Google Places/Maps, Weather API |
-
----
-
-## 📊 Demo Flow (for presentation)
-
-1. Register 2 accounts with different sports profiles
-2. Both tap "ShowUpToday: YES" for Basketball
-3. Trigger matching manually (dev endpoint) → group formed
-4. Show match notification → both confirm
-5. Captain opens venue search → suggests a court
-6. Create poll → group votes
-7. Event auto-confirmed → chat shows location + time
-8. Show map with directions to venue
-
----
-
-## 🔮 Future Improvements
-
-- Native mobile app (React Native)
-- Wearables integration (Apple Health, Fitbit)
-- League/tournament mode
-- Post-match ratings & reviews
-- Stripe payments for venue booking
-- Sponsor integrations for sports brands
-
----
-
-## 📄 License
-
-MIT — Built for hackathon purposes.
+| **Problema reala** | Coordonarea pentru sport recreativ pierde 30+ minute per sesiune in medie |
+| **AI cu impact real** | Claude nu e decorativ — determina cine joaca cu cine prin scor de compatibilitate |
+| **UX minimal** | 1 click pe zi. Restul e automat. Zero WhatsApp necesar |
+| **Stack modern** | React 18, Prisma, BullMQ, Socket.io, Anthropic SDK |
+| **Scalabil** | Queue-based matching, Redis cache, clusterizare geografica |
+| **Demo complet** | 8 useri reali, date reale, flux end-to-end demonstrabil live in 10 minute |

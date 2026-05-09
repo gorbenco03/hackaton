@@ -1,31 +1,28 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { Sidebar } from '../components/layout/Sidebar'
 import { TopBar } from '../components/layout/TopBar'
 import { Avatar } from '../components/ui/Avatar'
 import { Icons } from '../components/ui/Icons'
+import { api } from '../lib/api'
 
 const SPORTS_FILTERS = ['All', 'Football', 'Basketball', 'Tennis', 'Volleyball', 'Running', 'Cycling']
 const TIMES = ['Any time', 'Today', 'Tomorrow', 'This week']
 const DISTANCES = ['Any', '1km', '5km', '10km']
 
-const EVENTS = [
-  { id: '1', sport: '⚽', sportColor: 'var(--sp-football)', title: '5-a-side · Sector 3', host: 'AL', hostName: 'Alex R.', time: 'Tonight 19:00', spots: '3 spots left', distance: '1.2km', level: 'Intermediate', players: ['MA','IP','SO'] },
-  { id: '2', sport: '🎾', sportColor: 'var(--sp-tennis)', title: 'Doubles · Herastrau', host: 'IO', hostName: 'Ion P.', time: 'Tomorrow 09:00', spots: '1 spot left', distance: '3.1km', level: 'Advanced', players: ['MA','KL','NN'] },
-  { id: '3', sport: '🏐', sportColor: 'var(--sp-volleyball)', title: 'Beach · Otopeni', host: 'NN', hostName: 'Nina N.', time: 'Sat 17:30', spots: '5 spots left', distance: '8.4km', level: 'Beginner', players: ['SO','AL'] },
-  { id: '4', sport: '🏀', sportColor: 'var(--sp-basketball)', title: '3x3 Pickup · Titan', host: 'KL', hostName: 'Kofi L.', time: 'Tonight 20:00', spots: '2 spots left', distance: '2.8km', level: 'Intermediate', players: ['MA','IP'] },
-  { id: '5', sport: '🏃', sportColor: 'var(--sp-running)', title: 'Morning Run · Herastrau', host: 'MA', hostName: 'Maya A.', time: 'Tomorrow 07:00', spots: '8 spots left', distance: '4.2km', level: 'Beginner', players: ['SO'] },
-  { id: '6', sport: '🚴', sportColor: 'var(--sp-cycling)', title: 'Road Cycling · Snagov', host: 'SO', hostName: 'Sara O.', time: 'Sun 08:00', spots: '4 spots left', distance: '6.0km', level: 'Advanced', players: ['KL','NN','IP'] },
-]
-
-const MAP_PINS = [
-  { id: '1', x: 280, y: 140, sport: '⚽' },
-  { id: '2', x: 430, y: 90, sport: '🎾' },
-  { id: '3', x: 150, y: 320, sport: '🏐' },
-  { id: '4', x: 360, y: 240, sport: '🏀' },
-  { id: '5', x: 420, y: 180, sport: '🏃' },
-  { id: '6', x: 200, y: 190, sport: '🚴' },
-]
+const SPORT_META: Record<string, { emoji: string; color: string }> = {
+  football:      { emoji: '⚽', color: 'var(--sp-football)' },
+  basketball:    { emoji: '🏀', color: 'var(--sp-basketball)' },
+  tennis:        { emoji: '🎾', color: 'var(--sp-tennis)' },
+  volleyball:    { emoji: '🏐', color: 'var(--sp-volleyball)' },
+  running:       { emoji: '🏃', color: 'var(--sp-running)' },
+  cycling:       { emoji: '🚴', color: 'var(--sp-cycling)' },
+  swimming:      { emoji: '🏊', color: '#5BC0FF' },
+  badminton:     { emoji: '🏸', color: 'var(--sp-badminton)' },
+  'table-tennis':{ emoji: '🏓', color: '#5BC0FF' },
+  rugby:         { emoji: '🏉', color: '#FF8A4C' },
+}
 
 const LEVEL_COLOR: Record<string, string> = {
   Advanced: 'var(--lime)',
@@ -33,16 +30,50 @@ const LEVEL_COLOR: Record<string, string> = {
   Beginner: 'var(--text-3)',
 }
 
+// static map pins for visual (positions are decorative)
+const STATIC_PINS = [
+  { x: 280, y: 140 }, { x: 430, y: 90 }, { x: 150, y: 320 },
+  { x: 360, y: 240 }, { x: 420, y: 180 }, { x: 200, y: 190 },
+]
+
 export default function ExplorePage() {
   const navigate = useNavigate()
   const [sportFilter, setSportFilter] = useState('All')
   const [timeFilter, setTimeFilter] = useState('Any time')
   const [distFilter, setDistFilter] = useState('Any')
   const [hoveredPin, setHoveredPin] = useState<string | null>(null)
+  const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
 
-  const filtered = EVENTS.filter(e =>
-    sportFilter === 'All' || e.title.toLowerCase().includes(sportFilter.toLowerCase()) || e.sport === { Football: '⚽', Basketball: '🏀', Tennis: '🎾', Volleyball: '🏐', Running: '🏃', Cycling: '🚴' }[sportFilter]
-  )
+  useEffect(() => {
+    navigator.geolocation?.getCurrentPosition(
+      pos => setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+      () => setCoords({ lat: 44.4268, lng: 26.1025 }),
+    ) ?? setCoords({ lat: 44.4268, lng: 26.1025 })
+  }, [])
+
+  const radiusKm = distFilter === '1km' ? 1 : distFilter === '5km' ? 5 : distFilter === '10km' ? 10 : 50
+
+  const { data: apiEvents = [] } = useQuery<any[]>({
+    queryKey: ['explore-events', coords?.lat, coords?.lng, radiusKm],
+    queryFn: () => api.get(`/api/events/nearby?lat=${coords!.lat}&lng=${coords!.lng}&radius=${radiusKm}`).then(r => r.data),
+    enabled: !!coords,
+    retry: false,
+  })
+
+  const filtered = apiEvents.filter((e: any) => {
+    if (sportFilter === 'All') return true
+    return e.sport?.name?.toLowerCase() === sportFilter.toLowerCase()
+  }).filter((e: any) => {
+    if (timeFilter === 'Any time') return true
+    const d = new Date(e.scheduledAt)
+    const now = new Date()
+    const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1)
+    const endWeek = new Date(now); endWeek.setDate(now.getDate() + 7)
+    if (timeFilter === 'Today') return d.toDateString() === now.toDateString()
+    if (timeFilter === 'Tomorrow') return d.toDateString() === tomorrow.toDateString()
+    if (timeFilter === 'This week') return d <= endWeek
+    return true
+  })
 
   return (
     <div style={{ width: '100%', height: '100%', background: 'var(--bg-0)', display: 'flex' }}>
@@ -83,31 +114,38 @@ export default function ExplorePage() {
 
             {/* Cards */}
             <div style={{ flex: 1, overflow: 'auto', padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 12 }} className="no-scroll">
-              {filtered.map(e => (
-                <div key={e.id} onClick={() => navigate(`/app/event/${e.id}`)} style={{ padding: 16, borderRadius: 18, background: 'var(--bg-1)', border: `1px solid ${hoveredPin === e.id ? 'var(--border-glow)' : 'var(--border-1)'}`, cursor: 'pointer', transition: 'border-color .15s' }} onMouseEnter={() => setHoveredPin(e.id)} onMouseLeave={() => setHoveredPin(null)}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
-                    <div style={{ width: 44, height: 44, borderRadius: 12, background: `${e.sportColor}1A`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>{e.sport}</div>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{e.title}</div>
-                      <div style={{ display: 'flex', gap: 10, fontSize: 12, color: 'var(--text-3)' }}>
-                        <span>{e.time}</span>
-                        <span>{e.distance}</span>
-                      </div>
-                    </div>
-                    <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.05)', color: 'var(--text-2)', fontSize: 11, fontWeight: 600, border: '1px solid var(--border-1)' }}>{e.spots}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <div style={{ display: 'flex' }}>
-                        {e.players.map((p, i) => <div key={p} style={{ marginLeft: i ? -8 : 0 }}><Avatar name={p} size={26} /></div>)}
-                      </div>
-                      <Avatar name={e.host} size={26} />
-                      <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{e.hostName}</span>
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: LEVEL_COLOR[e.level], padding: '3px 8px', borderRadius: 999, background: 'var(--bg-2)' }}>{e.level}</span>
-                  </div>
+              {filtered.length === 0 && (
+                <div style={{ textAlign: 'center', color: 'var(--text-3)', fontSize: 13, padding: 32 }}>
+                  {coords ? 'No events found. Try adjusting filters or create one!' : 'Getting your location...'}
                 </div>
-              ))}
+              )}
+              {filtered.map((e: any) => {
+                const meta = SPORT_META[e.sport?.icon] || { emoji: '🏅', color: 'var(--lime)' }
+                const joined = e.participants?.length || 0
+                const spotsLeft = (e.maxPlayers || 10) - joined
+                const hostInitials = e.createdBy?.name?.slice(0, 2) || 'U'
+                return (
+                  <div key={e.id} onClick={() => navigate(`/app/event/${e.id}`)} style={{ padding: 16, borderRadius: 18, background: 'var(--bg-1)', border: `1px solid ${hoveredPin === e.id ? 'rgba(181,255,71,0.4)' : 'var(--border-1)'}`, cursor: 'pointer', transition: 'border-color .15s' }} onMouseEnter={() => setHoveredPin(e.id)} onMouseLeave={() => setHoveredPin(null)}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+                      <div style={{ width: 44, height: 44, borderRadius: 12, background: `${meta.color}1A`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24 }}>{meta.emoji}</div>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 2 }}>{e.title}</div>
+                        <div style={{ display: 'flex', gap: 10, fontSize: 12, color: 'var(--text-3)' }}>
+                          <span>{e.scheduledAt ? new Date(e.scheduledAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : 'Time TBD'}</span>
+                        </div>
+                      </div>
+                      <span style={{ padding: '4px 10px', borderRadius: 999, background: 'rgba(255,255,255,0.05)', color: 'var(--text-2)', fontSize: 11, fontWeight: 600, border: '1px solid var(--border-1)' }}>{spotsLeft} spot{spotsLeft !== 1 ? 's' : ''}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Avatar name={hostInitials} size={26} />
+                        <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{e.createdBy?.name || 'Anonymous'}</span>
+                      </div>
+                      <span style={{ fontSize: 12, color: 'var(--lime)', fontWeight: 600 }}>Join →</span>
+                    </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 
@@ -125,13 +163,15 @@ export default function ExplorePage() {
               {/* Park */}
               <rect x="420" y="20" width="90" height="90" rx="6" fill="rgba(181,255,71,0.04)" stroke="rgba(181,255,71,0.1)" strokeWidth="1"/>
               <text x="465" y="70" textAnchor="middle" fill="rgba(181,255,71,0.3)" fontSize="10">PARK</text>
-              {/* Event pins */}
-              {MAP_PINS.map(pin => {
-                const isHov = hoveredPin === pin.id
+              {/* Event pins — map real events to decorative positions */}
+              {filtered.slice(0, 6).map((e: any, idx: number) => {
+                const pin = STATIC_PINS[idx] || { x: 300, y: 200 }
+                const meta = SPORT_META[e.sport?.icon] || { emoji: '🏅', color: 'var(--lime)' }
+                const isHov = hoveredPin === e.id
                 return (
-                  <g key={pin.id} onClick={() => navigate(`/app/event/${pin.id}`)} onMouseEnter={() => setHoveredPin(pin.id)} onMouseLeave={() => setHoveredPin(null)} style={{ cursor: 'pointer' }}>
+                  <g key={e.id} onClick={() => navigate(`/app/event/${e.id}`)} onMouseEnter={() => setHoveredPin(e.id)} onMouseLeave={() => setHoveredPin(null)} style={{ cursor: 'pointer' }}>
                     <circle cx={pin.x} cy={pin.y} r={isHov ? 22 : 16} fill={isHov ? 'rgba(181,255,71,0.2)' : 'rgba(110,168,255,0.12)'} stroke={isHov ? 'var(--lime)' : 'rgba(110,168,255,0.4)'} strokeWidth="1.5"/>
-                    <text x={pin.x} y={pin.y + 6} textAnchor="middle" fontSize="14">{pin.sport}</text>
+                    <text x={pin.x} y={pin.y + 6} textAnchor="middle" fontSize="14">{meta.emoji}</text>
                   </g>
                 )
               })}

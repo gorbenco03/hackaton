@@ -9,6 +9,7 @@ export const eventsService = {
       include: {
         sport: true,
         createdBy: { select: { id: true, name: true, avatarUrl: true } },
+        participants: true,
       },
     });
 
@@ -36,6 +37,7 @@ export const eventsService = {
         sport: true,
         createdBy: { select: { id: true, name: true, avatarUrl: true } },
         match: { include: { members: { include: { user: { select: { id: true, name: true, avatarUrl: true } } } } } },
+        participants: { include: { user: { select: { id: true, name: true, avatarUrl: true } } }, orderBy: { joinedAt: 'asc' } },
       },
     });
     if (!event) throw new AppError('Event not found', 404);
@@ -76,5 +78,26 @@ export const eventsService = {
     if (!event) throw new AppError('Event not found', 404);
     if (event.createdById !== userId) throw new AppError('Not authorized', 403);
     return prisma.event.update({ where: { id }, data: { status: 'CANCELLED' } });
+  },
+
+  async join(eventId: string, userId: string) {
+    const event = await prisma.event.findUnique({
+      where: { id: eventId },
+      include: { participants: true },
+    });
+    if (!event) throw new AppError('Event not found', 404);
+    if (event.status === 'CANCELLED') throw new AppError('Event is cancelled', 400);
+    if (event.maxPlayers && event.participants.length >= event.maxPlayers) {
+      throw new AppError('Event is full', 400);
+    }
+    return prisma.eventParticipant.upsert({
+      where: { eventId_userId: { eventId, userId } },
+      update: {},
+      create: { eventId, userId },
+    });
+  },
+
+  async leave(eventId: string, userId: string) {
+    await prisma.eventParticipant.deleteMany({ where: { eventId, userId } });
   },
 };

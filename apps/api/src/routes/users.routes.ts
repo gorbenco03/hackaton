@@ -13,6 +13,7 @@ router.post('/me/avatar', upload.single('avatar'), usersController.uploadAvatar)
 router.get('/me/sports', usersController.getSports);
 router.put('/me/sports', usersController.updateSports);
 router.get('/me/stats', usersController.getStats);
+router.get('/me/matches', usersController.getMatchHistory);
 router.post('/me/analyze-bio', usersController.analyzeBio);
 router.post('/me/analyze-photo', usersController.analyzePhoto);
 

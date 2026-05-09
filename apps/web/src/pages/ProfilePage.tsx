@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useRef } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Sidebar } from '../components/layout/Sidebar'
 import { Avatar } from '../components/ui/Avatar'
 import { Icons } from '../components/ui/Icons'
@@ -39,7 +40,10 @@ interface Stats {
 export default function ProfilePage() {
   const navigate = useNavigate()
   const user = useAuthStore(s => s.user)
+  const setUser = useAuthStore(s => s.setUser)
   const { logout } = useAuthStore()
+  const qc = useQueryClient()
+  const fileRef = useRef<HTMLInputElement>(null)
 
   const { data: sports = [] } = useQuery<UserSport[]>({
     queryKey: ['my-sports'],
@@ -50,6 +54,24 @@ export default function ProfilePage() {
     queryKey: ['my-stats'],
     queryFn: () => api.get('/api/users/me/stats').then(r => r.data),
     retry: false,
+  })
+
+  const { data: matchHistory = [] } = useQuery<any[]>({
+    queryKey: ['my-matches'],
+    queryFn: () => api.get('/api/users/me/matches').then(r => r.data),
+    retry: false,
+  })
+
+  const uploadAvatar = useMutation({
+    mutationFn: (file: File) => {
+      const form = new FormData()
+      form.append('avatar', file)
+      return api.post('/api/users/me/avatar', form, { headers: { 'Content-Type': 'multipart/form-data' } }).then(r => r.data)
+    },
+    onSuccess: (data) => {
+      setUser({ ...user!, avatarUrl: data.avatarUrl })
+      qc.invalidateQueries({ queryKey: ['my-profile'] })
+    },
   })
 
   const handleLogout = async () => {
@@ -75,7 +97,11 @@ export default function ProfilePage() {
         {/* Profile info below banner */}
         <div style={{ padding: '0 36px', marginTop: -70, position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 20, marginBottom: 20 }}>
-            <Avatar name={user?.name?.slice(0,2) || 'US'} size={140} ring />
+            <div style={{ position: 'relative', cursor: 'pointer' }} onClick={() => fileRef.current?.click()} title="Click to change avatar">
+              <Avatar name={user?.name?.slice(0,2) || 'US'} size={140} ring avatarUrl={user?.avatarUrl} />
+              <div style={{ position: 'absolute', bottom: 6, right: 6, width: 28, height: 28, borderRadius: 8, background: 'var(--lime)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0c1208', boxShadow: '0 2px 8px rgba(0,0,0,0.4)' }}>{Icons.edit}</div>
+              <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) uploadAvatar.mutate(f) }} />
+            </div>
             <div style={{ paddingBottom: 12 }}>
               <h1 className="disp" style={{ fontSize: 40, marginBottom: 4 }}>{user?.name || 'Your Name'}</h1>
               <div style={{ display: 'flex', alignItems: 'center', gap: 16, color: 'var(--text-2)', fontSize: 13 }}>
@@ -139,9 +165,27 @@ export default function ProfilePage() {
               {/* Recent matches */}
               <div style={{ padding: 22, borderRadius: 18, background: 'var(--bg-1)', border: '1px solid var(--border-1)' }}>
                 <h3 className="disp" style={{ fontSize: 18, marginBottom: 14 }}>Recent matches</h3>
-                <div style={{ color: 'var(--text-3)', fontSize: 14, textAlign: 'center', padding: 20 }}>
-                  No matches yet. Join your first game!
-                </div>
+                {matchHistory.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {matchHistory.slice(0, 5).map((m: any) => {
+                      const meta = SPORT_META[m.sport?.icon] || { emoji: '🏅', color: 'var(--lime)' }
+                      return (
+                        <div key={m.id} onClick={() => navigate(`/app/match/${m.id}`)} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', borderRadius: 12, background: 'var(--bg-2)', border: '1px solid var(--border-1)', cursor: 'pointer' }}>
+                          <div style={{ width: 38, height: 38, borderRadius: 10, background: `${meta.color}1A`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20 }}>{meta.emoji}</div>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 600, fontSize: 13 }}>{m.sport?.name || 'Match'}</div>
+                            <div style={{ fontSize: 11, color: 'var(--text-3)' }}>{m.members?.length || 0} players · {m.status}</div>
+                          </div>
+                          <span style={{ fontSize: 11, color: 'var(--lime)', fontWeight: 600 }}>→</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div style={{ color: 'var(--text-3)', fontSize: 14, textAlign: 'center', padding: 20 }}>
+                    No matches yet. Join your first game!
+                  </div>
+                )}
               </div>
             </div>
 

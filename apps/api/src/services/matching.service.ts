@@ -45,6 +45,12 @@ export const matchingService = {
 
       const match = await this.createMatch(sport.id, group);
 
+      // Schedule confirmation timeout (30 minutes)
+      try {
+        const { confirmationQueue } = await import('../jobs/queue');
+        await confirmationQueue.add('confirm-timeout', { matchId: match.id }, { delay: 30 * 60 * 1000 });
+      } catch {}
+
       if (io) {
         for (const member of group) {
           io.to(`user:${member.id}`).emit('match_found', {
@@ -152,10 +158,28 @@ export const matchingService = {
       data: { role: 'CAPTAIN' },
     });
 
-    await prisma.match.update({
+    const updatedMatch = await prisma.match.update({
       where: { id: matchId },
       data: { status: 'CONFIRMED', confirmedAt: new Date() },
+      include: { sport: true },
     });
+
+    // Auto-create an Event linked to this match
+    try {
+      const scheduledAt = new Date(Date.now() + 3 * 60 * 60 * 1000); // 3h from now as default
+      await prisma.event.create({
+        data: {
+          title: `${updatedMatch.sport.name} · ${confirmed.length} players`,
+          sportId: updatedMatch.sportId,
+          matchId,
+          maxPlayers: updatedMatch.sport.maxPlayers,
+          status: 'CONFIRMED',
+          isPublic: false,
+          scheduledAt,
+          createdById: captainMember.userId,
+        },
+      });
+    } catch { /* event creation is best-effort */ }
 
     const chat = await prisma.chat.findUnique({ where: { matchId } });
     if (chat) {
@@ -163,7 +187,7 @@ export const matchingService = {
         data: {
           chatId: chat.id,
           type: 'SYSTEM',
-          content: `Match confirmed! ${confirmed.length} players ready. Captain has been assigned.`,
+          content: `Match confirmed! ${confirmed.length} players ready. Captain has been assigned. An event has been created — captain can set the venue and time.`,
           metadata: { captainId: captainMember.userId },
         },
       });
@@ -180,10 +204,39 @@ export const matchingService = {
         type: m.id === captainMember.id ? ('CAPTAIN_ASSIGNED' as const) : ('MATCH_CONFIRMED' as const),
         title: m.id === captainMember.id ? 'You are the Captain!' : 'Match Confirmed!',
         body: m.id === captainMember.id
-          ? 'You have been selected as captain. Coordinate the venue and time!'
-          : 'Your match is confirmed! Check the chat for details.',
+          ? 'You have been selected as captain. Set the venue and time for the group!'
+          : 'Your match is confirmed! An event has been created. Check the chat for details.',
         data: { matchId },
       })),
     });
+
+    // Unlock achievements for all confirmed players
+    try {
+      const allAchievements = await prisma.achievement.findMany();
+
+      async function unlockAchievement(userId: string, key: string) {
+        const achievement = allAchievements.find(a => a.key === key);
+        if (!achievement) return;
+        const alreadyHas = await prisma.userAchievement.findFirst({ where: { userId, achievementId: achievement.id } });
+        if (alreadyHas) return;
+        await prisma.userAchievement.create({ data: { userId, achievementId: achievement.id } });
+        await prisma.notification.create({
+          data: {
+            userId,
+            type: 'MATCH_CONFIRMED' as const,
+            title: `Achievement Unlocked: ${achievement.title}`,
+            body: achievement.description,
+            data: { achievementId: achievement.id },
+          },
+        });
+      }
+
+      // All confirmed players get FIRST_MATCH if they haven't had one
+      for (const m of confirmed) {
+        await unlockAchievement(m.userId, 'FIRST_MATCH');
+      }
+      // Captain gets CAPTAIN_FIRST
+      await unlockAchievement(captainMember.userId, 'CAPTAIN_FIRST');
+    } catch { /* achievements are best-effort */ }
   },
 };

@@ -53,6 +53,11 @@ export const usersController = {
     res.json(stats);
   }),
 
+  getMatchHistory: asyncHandler(async (req: AuthRequest, res: Response) => {
+    const matches = await usersService.getMatchHistory(req.userId!);
+    res.json(matches);
+  }),
+
   analyzeBio: asyncHandler(async (req: AuthRequest, res: Response) => {
     const { bio } = z.object({ bio: z.string().min(10) }).parse(req.body);
     const sports = await usersService.analyzeBio(req.userId!, bio);

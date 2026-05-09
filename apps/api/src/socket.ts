@@ -55,7 +55,7 @@ export function createSocketServer(httpServer: HttpServer): SocketServer {
           include: { user: { select: { id: true, name: true, avatarUrl: true } } },
         });
 
-        io.to(`match:${matchId}`).emit('new_message', { message });
+        io.to(`match:${matchId}`).emit('new_message', message);
       } catch (err) {
         console.error('Error sending message:', err);
       }

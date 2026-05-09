@@ -48,4 +48,14 @@ export const eventsController = {
     await eventsService.cancel(req.params.id, req.userId!);
     res.json({ message: 'Event cancelled' });
   }),
+
+  join: asyncHandler(async (req: AuthRequest, res: Response) => {
+    await eventsService.join(req.params.id, req.userId!);
+    res.json({ message: 'Joined' });
+  }),
+
+  leave: asyncHandler(async (req: AuthRequest, res: Response) => {
+    await eventsService.leave(req.params.id, req.userId!);
+    res.json({ message: 'Left' });
+  }),
 };

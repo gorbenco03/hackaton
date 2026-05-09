@@ -21,15 +21,16 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  sportProfiles  UserSport[]
-  availability   Availability[]
-  groupMembers   GroupMember[]
-  messages       Message[]
-  createdEvents  Event[]
-  votes          PollVote[]
-  achievements   UserAchievement[]
-  notifications  Notification[]
-  refreshTokens  RefreshToken[]
+  sportProfiles       UserSport[]
+  availability        Availability[]
+  groupMembers        GroupMember[]
+  messages            Message[]
+  createdEvents       Event[]
+  votes               PollVote[]
+  achievements        UserAchievement[]
+  notifications       Notification[]
+  refreshTokens       RefreshToken[]
+  eventParticipations EventParticipant[]
 }
 
 model RefreshToken {
@@ -153,6 +154,18 @@ model Event {
   sport        Sport       @relation(fields: [sportId], references: [id])
   createdBy    User        @relation(fields: [createdById], references: [id])
   match        Match?      @relation(fields: [matchId], references: [id])
+  participants EventParticipant[]
+}
+
+model EventParticipant {
+  id       String   @id @default(cuid())
+  eventId  String
+  userId   String
+  joinedAt DateTime @default(now())
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
 }
 
 enum EventStatus {

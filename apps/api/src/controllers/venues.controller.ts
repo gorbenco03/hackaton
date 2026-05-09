@@ -15,6 +15,24 @@ export const venuesController = {
     res.json(results);
   }),
 
+  getCustom: asyncHandler(async (_req: Request, res: Response) => {
+    res.json(venuesService.getCustomVenues());
+  }),
+
+  create: asyncHandler(async (req: Request, res: Response) => {
+    const data = z.object({
+      name: z.string().min(1),
+      address: z.string().min(1),
+      sport: z.string().default(''),
+      lat: z.number(),
+      lng: z.number(),
+      pricePerHour: z.number().optional(),
+      tags: z.array(z.string()).optional(),
+    }).parse(req.body);
+    const venue = await venuesService.createCustom(data);
+    res.status(201).json(venue);
+  }),
+
   getDetails: asyncHandler(async (req: Request, res: Response) => {
     const details = await venuesService.getDetails(req.params.placeId);
     res.json(details);

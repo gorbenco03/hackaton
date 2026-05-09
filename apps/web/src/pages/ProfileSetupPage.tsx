@@ -12,6 +12,21 @@ export default function ProfileSetupPage() {
   const user = useAuthStore(s => s.user)
   const [bio, setBio] = useState('')
   const [location, setLocation] = useState('')
+  const [aiSports, setAiSports] = useState<string[]>([])
+  const [aiLoading, setAiLoading] = useState(false)
+
+  const analyzeBio = async () => {
+    if (!bio.trim()) return
+    setAiLoading(true)
+    try {
+      const res = await api.post('/api/users/me/analyze-bio', { bio })
+      setAiSports(res.data.sports || [])
+    } catch {
+      setAiSports([])
+    } finally {
+      setAiLoading(false)
+    }
+  }
 
   const checklist = [
     { label: 'Account created', done: true },
@@ -83,8 +98,8 @@ export default function ProfileSetupPage() {
           <div style={{ marginBottom: 20 }}>
             <div style={{ fontSize: 12, color: 'var(--text-3)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span>Bio</span>
-              <span style={{ color: 'var(--lime)', fontSize: 11, textTransform: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                {Icons.spark} AI detect from LinkedIn
+              <span onClick={analyzeBio} style={{ color: aiLoading ? 'var(--text-3)' : 'var(--lime)', fontSize: 11, textTransform: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                {Icons.spark} {aiLoading ? 'Analyzing...' : 'AI detect sports from bio'}
               </span>
             </div>
             <textarea
@@ -94,6 +109,16 @@ export default function ProfileSetupPage() {
               rows={3}
               style={{ width: '100%', padding: '14px 16px', borderRadius: 12, background: 'var(--bg-1)', border: '1px solid var(--border-2)', color: 'var(--text-1)', fontSize: 14, fontFamily: 'var(--font-body)', outline: 'none', resize: 'none', lineHeight: 1.5 }}
             />
+            {aiSports.length > 0 && (
+              <div style={{ marginTop: 8, padding: '10px 14px', borderRadius: 10, background: 'var(--lime-soft)', border: '1px solid rgba(181,255,71,0.3)' }}>
+                <div style={{ fontSize: 11, color: 'var(--lime)', fontWeight: 700, marginBottom: 6 }}>AI detected sports in your bio:</div>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {aiSports.map(s => (
+                    <span key={s} style={{ padding: '3px 10px', borderRadius: 999, background: 'rgba(181,255,71,0.2)', color: 'var(--lime)', fontSize: 12, fontWeight: 600, border: '1px solid rgba(181,255,71,0.4)' }}>{s}</span>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Location */}
@@ -108,7 +133,11 @@ export default function ProfileSetupPage() {
                 placeholder="Bucharest, Romania"
                 style={{ flex: 1, fontSize: 14, background: 'transparent', border: 'none', outline: 'none', color: 'var(--text-1)' }}
               />
-              <span style={{ fontSize: 12, color: 'var(--lime)', fontWeight: 600, cursor: 'pointer' }}>Detect</span>
+              <span onClick={() => navigator.geolocation?.getCurrentPosition(pos => {
+                fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`)
+                  .then(r => r.json()).then(d => setLocation(d.address?.city || d.address?.town || 'Your city'))
+                  .catch(() => setLocation('Bucharest, Romania'))
+              }, () => setLocation('Bucharest, Romania'))} style={{ fontSize: 12, color: 'var(--lime)', fontWeight: 600, cursor: 'pointer' }}>Detect</span>
             </div>
           </div>
 

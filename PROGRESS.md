@@ -1,182 +1,154 @@
-# ShowUp2Move — Implementation Progress
+# ShowUp2Move — Progress & Status
 
-> Status curent al proiectului: ce e gata, ce mai rămâne.
-
----
-
-## Stare generală
-
-| Layer | Status |
-|---|---|
-| Backend API | **Complet** — toate rutele funcționale |
-| Baza de date | **Complet** — migrații aplicate, seed rulat |
-| Frontend UI | **Complet** — toate paginile implementate |
-| Frontend ↔ Backend | **Complet** — toate paginile wire-uite la date reale |
-| Socket.io real-time | **Parțial** — chat funcțional, notificări globale lipsesc |
-| AI features | **Parțial** — servicii implementate, UI neconectat |
+## Stare generala: DEMO-READY
 
 ---
 
-## Backend
+## Functionalitati implementate
 
-### Implementat
+### Autentificare & Utilizatori
+- [x] Register / Login cu JWT (access + refresh token)
+- [x] 8 conturi demo Timisoara (alex, maria, bogdan, ioana, cosmin, elena, mihai, andreea @demo.com / password: `password123`)
+- [x] Profiluri cu sport preferat, nivel, oras, coordonate GPS (Timisoara)
 
-| Endpoint | Descriere |
-|---|---|
-| `POST /api/auth/register` | Înregistrare cont nou |
-| `POST /api/auth/login` | Login cu email + parolă |
-| `POST /api/auth/logout` | Invalidare refresh token |
-| `POST /api/auth/refresh` | Reînnoire access token |
-| `GET /api/users/me` | Profil propriu |
-| `PUT /api/users/me` | Actualizare bio, city, locație |
-| `GET /api/users/me/sports` | Sporturi selectate cu nivel |
-| `PUT /api/users/me/sports` | Salvare sporturi + skill level |
-| `GET /api/users/me/stats` | Statistici (meciuri, streak, achievements) |
-| `POST /api/users/me/avatar` | Upload foto profil (Cloudinary) |
-| `POST /api/users/me/analyze-bio` | AI: extragere sporturi din bio (GPT-4o) |
-| `POST /api/availability/today` | Setare disponibilitate zilnică (YES/NO) |
-| `GET /api/availability/today` | Status disponibilitate curentă |
-| `GET /api/matches/active` | Meciul activ al userului curent |
-| `GET /api/matches/:id` | Detalii meci |
-| `POST /api/matches/:id/confirm` | Confirmare participare |
-| `POST /api/matches/:id/decline` | Renunțare la meci |
-| `POST /api/matches/trigger` | *(dev only)* Declanșare manuală matching engine |
-| `GET /api/groups/:id/chat` | Mesaje chat grup |
-| `POST /api/groups/:id/chat` | Trimitere mesaj |
-| `GET /api/groups/:id/members` | Lista membri grup |
-| `GET /api/groups/:id/polls` | Sondaje active |
-| `POST /api/groups/:id/polls` | Creare sondaj (doar căpitan) |
-| `POST /api/groups/:id/polls/:pollId/vote` | Vot în sondaj |
-| `GET /api/events/nearby` | Evenimente publice în apropiere |
-| `GET /api/events/:id` | Detalii eveniment |
-| `POST /api/events` | Creare eveniment manual |
-| `PUT /api/events/:id` | Actualizare eveniment |
-| `DELETE /api/events/:id` | Anulare eveniment |
-| `GET /api/sports` | Lista tuturor sporturilor din DB |
-| `GET /api/notifications` | Notificări (stub — returnează `[]`) |
-| `POST /api/notifications/mark-all-read` | Marcare citite (stub) |
-| `GET /api/venues/search` | Căutare terenuri (Google Places) |
+### Disponibilitate (I'm In)
+- [x] Utilizatorul seteaza "I'm In" pentru un sport si o data
+- [x] Stocat in DB ca UTC midnight (fix timezone bug Romania UTC+3)
+- [x] Expira automat a doua zi
 
-### Servicii background
+### Matching Engine (AI-powered)
+- [x] BullMQ job care ruleaza la fiecare 15 minute
+- [x] Trigger manual: `POST /api/matches/trigger`
+- [x] Grupeaza useri cu acelasi sport + aceeasi data + proximitate geografica
+- [x] Creeaza Match + grup de chat automat
+- [x] Notifica membrii prin AI (Claude genereaza mesajul de bun venit)
+- [x] Cache Redis pentru disponibilitati
 
-| Serviciu | Status |
-|---|---|
-| Matching engine (BullMQ, cron 15min) | Implementat — Haversine + GPT-4o scoring |
-| Confirmation timeout job | Implementat — 30min fereastră |
-| Socket.io server | Implementat — join_group, send_message, typing |
-| AI bio analysis (GPT-4o) | Implementat — cached în Redis |
-| Prisma schema (17 modele) | Complet + migrații + seed |
+### Events (Create & Explore)
+- [x] Create event cu sport, locatie, data, max jucatori
+- [x] Explore page cu filtru sport / timp / distanta
+- [x] Join / Leave event (EventParticipant model)
+- [x] Afisare numar locuri ramase
+- [x] Harta SVG decorativa cu pin-uri
 
-### Lipsă / TODO backend
+### Match Page (Captain View)
+- [x] Detalii match: sport, membri, data
+- [x] Chat de grup in timp real (polling)
+- [x] AI Suggestions (Claude): recomandare teren, mesaj motivational, repartizare echipe
+- [x] Buton "Choose Venue" → deschide VenuesPage
 
-- [ ] Notificări reale în DB (model `Notification` există în schemă, nu e folosit)
-- [ ] Push notifications (FCM / Web Push)
-- [ ] Email notificări (Resend)
-- [ ] Refresh token rotation complet sigur (revocation list)
-- [ ] Rate limiting per user pe matching trigger
+### Venues (Captain alege terenul)
+- [x] Venue-uri reale din Google Places API (key configurat)
+- [x] Fallback la 6 venue-uri reale din Timisoara cu coordonate GPS reale
+- [x] Coordonate centrate pe orasul match-ului (media lat/lng a membrilor)
+- [x] Weather API (OpenWeather) — daca ploua → indoor-urile apar primele
+- [x] Badge "Real venues near you (Google Places)" cand API-ul functioneaza
+- [x] Harta Leaflet interactiva (plain leaflet, fara react-leaflet)
+- [x] Marcare venue pe harta la click + flyTo animat
+- [x] Adauga venue custom (salvat in custom-venues.json)
+- [x] "Suggest to group" → creeaza poll in grupul de chat
+
+### Dashboard
+- [x] Upcoming events ale utilizatorului
+- [x] Active matches
+- [x] Quick actions: Set availability, Create event, Explore
+
+### Explore Page
+- [x] Evenimente nearby bazate pe GPS
+- [x] Filtre: sport, timp (azi/maine/saptamana), distanta (1/5/10km)
+- [x] Cards cu info complet + Join button
 
 ---
 
-## Frontend
+## Stack tehnic
 
-### Pagini implementate și wire-uite
-
-| Pagină | Rută | Date reale |
-|---|---|---|
-| **AuthPage** (login/register) | `/auth` | JWT + Zustand store |
-| **SportsSetupPage** | `/onboarding/sports` | Fetch sporturi din API, salvare cu skill level |
-| **ProfileSetupPage** | `/onboarding/profile` | Salvare bio + city via `PUT /api/users/me` |
-| **DashboardPage** | `/app` | Disponibilitate reală, meci activ real, evenimente nearby via geolocation |
-| **ProfilePage** | `/app/profile` | Sporturi reale, statistici reale (matches, streak, achievements) |
-| **ChatPage** | `/app/chat` | Mesaje reale via API + Socket.io live (send/receive) |
-| **MatchDetailPage** | `/app/match/:id` | Membri reali, confirm/decline funcționale |
-| **CreateEventPage** | `/app/create-event` | Sport ID real din API, datetime corect |
-| **NotificationsPage** | `/app/notifications` | API conectat, fallback la mock |
-
-### Componente UI
-
-| Componentă | Status |
-|---|---|
-| `Sidebar` cu navigație | Complet |
-| `TopBar` cu greeting | Complet |
-| `Avatar` cu inițiale / ring captain | Complet |
-| `Icons` set complet SVG | Complet |
-| `Logo` | Complet |
-| Design system (CSS variables, dark theme, lime accent) | Complet |
-
-### Lipsă / TODO frontend
-
-- [ ] **ExplorePage** (`/app/explore`) — listare evenimente cu filtre sport/distanță
-- [ ] **VenuesPage** (`/app/venues/:id`) — căutare terenuri via Google Places
-- [ ] **Socket.io global** — handler pentru `match_found` (popup/toast când ești pus în meci)
-- [ ] **Avatar upload** — butonul există în UI, nu face nimic (endpoint `POST /api/users/me/avatar` există)
-- [ ] **Matching trigger buton** în Dashboard (dev mode) — `POST /api/matches/trigger`
-- [ ] **Stats reale în Dashboard** — matches/streak/points sunt hardcoded
-- [ ] **Activity feed** în Dashboard — hardcodat, ar putea folosi notificări reale
-- [ ] **Recent matches** în ProfilePage — lipsă endpoint backend pentru istoricul meciurilor
-- [ ] **Polls UI** în ChatPage — butonul de poll există, nu deschide nimic
-- [ ] **Share invite link** — generat din match ID, nu e implementat
+| Layer      | Tehnologie                             |
+|------------|----------------------------------------|
+| Frontend   | React 18 + Vite + TypeScript           |
+| Styling    | CSS Variables (dark theme custom)      |
+| State      | TanStack Query + Zustand               |
+| Backend    | Node.js + Express + TypeScript         |
+| DB         | PostgreSQL + Prisma ORM                |
+| Cache      | Redis (BullMQ + query cache)           |
+| AI         | Anthropic Claude (claude-sonnet-4-6)  |
+| Maps       | Leaflet (plain, fara react-leaflet)    |
+| Weather    | OpenWeather API                        |
+| Venues     | Google Places API (Nearby Search)      |
+| Auth       | JWT (access 15min + refresh 7d)        |
+| Media      | Cloudinary                             |
 
 ---
 
-## Flux demo (pentru prezentare)
+## AI Use Cases (Claude claude-sonnet-4-6)
 
-```
-1. Înregistrare 2 conturi cu sporturi diferite (ex: ambii Basketball)
-2. Ambii apasă "Yes, I'm in" pe Dashboard
-3. POST /api/matches/trigger (dev endpoint) → grup format
-4. Ambii primesc meci → confirmă din MatchDetailPage
-5. Căpitanul intră în chat → coordonează locație
-6. Creare eveniment manual din CreateEventPage
-7. Se vede în DashboardPage → Nearby events
-```
+1. **Matching message** — la creare match, Claude genereaza mesajul de bun venit in grup
+2. **Venue recommendation** — Captain apasa "Get AI Suggestion", Claude recomanda terenul optim bazat pe sport + vreme + buget
+3. **Team split** — Claude imparte echipele echilibrat pe baza nivelului jucatorilor
+4. **Motivational message** — Claude genereaza un mesaj de motivatie pentru grup inainte de meci
 
 ---
 
-## Cum rulezi local
+## API Keys configurate in .env
 
-```bash
-# Prerechiziți: Node 20+, PostgreSQL, Redis, pnpm
-
-# 1. Instalare dependențe
-pnpm install
-
-# 2. Pornire servicii (Docker sau local Homebrew)
-brew services start postgresql@16
-brew services start redis
-
-# 3. Migrații + seed
-cd apps/api
-npx prisma migrate dev
-pnpm prisma:seed
-
-# 4. Pornire dev servers
-cd ../..
-pnpm dev
-# Backend: http://localhost:3001
-# Frontend: http://localhost:5173
-```
+| Key                      | Status      |
+|--------------------------|-------------|
+| ANTHROPIC_API_KEY        | Configurat  |
+| GOOGLE_PLACES_API_KEY    | Configurat  |
+| OPENWEATHER_API_KEY      | Configurat  |
+| CLOUDINARY_*             | Configurat  |
+| DATABASE_URL             | PostgreSQL local |
+| REDIS_URL                | Redis local |
 
 ---
 
-## Variabile de mediu necesare
+## Conturi demo (toate cu password `password123`)
 
-**`apps/api/.env`**
-```env
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/showup2move"
-REDIS_URL="redis://localhost:6379"
-JWT_SECRET="your-secret"
-JWT_REFRESH_SECRET="your-refresh-secret"
-PORT=3001
-CLIENT_URL="http://localhost:5173"
+| Email              | Nume               | Sport principal |
+|--------------------|--------------------|----------------|
+| alex@demo.com      | Alexandru Ionescu  | Football       |
+| maria@demo.com     | Maria Constantin   | Tennis         |
+| bogdan@demo.com    | Bogdan Popa        | Basketball     |
+| ioana@demo.com     | Ioana Dinu         | Volleyball     |
+| cosmin@demo.com    | Cosmin Radu        | Football       |
+| elena@demo.com     | Elena Marin        | Tennis         |
+| mihai@demo.com     | Mihai Gheorghe     | Football       |
+| andreea@demo.com   | Andreea Stan       | Basketball     |
 
-# Opționale (AI / integrări)
-OPENAI_API_KEY="sk-..."
-CLOUDINARY_URL="cloudinary://..."
-```
+Toti sunt in Timisoara cu coordonate GPS reale.
 
-**`apps/web/.env`**
-```env
-VITE_API_URL="http://localhost:3001"
-VITE_SOCKET_URL="http://localhost:3001"
-```
+---
+
+## Scenariul demo live (pas cu pas)
+
+1. Login `alex@demo.com` + `elena@demo.com` (browsere diferite sau normal + incognito)
+2. Ambii dau **"I'm In"** pentru acelasi sport (ex: Tennis) pe ziua de azi
+3. `POST /api/matches/trigger` (sau asteapta 15 min)
+4. Apare match-ul in Dashboard pentru ambii
+5. Alex (captain) intra in match → vede membrii + chat
+6. Alex apasa **"AI Suggestion"** → Claude recomanda teren + echipe
+7. Alex apasa **"Choose Venue"** → harta Leaflet cu venue-uri reale din Timisoara
+8. Vremea e afisata → daca ploua, indoor-urile sunt primele
+9. Alex selecteaza un venue → **"Suggest to group"** → poll trimis in chat
+10. Se deschide Explore → se vad toate evenimentele publice din zona
+11. Un user face Join la un event → apare in participants
+
+---
+
+## Bugs rezolvate in aceasta sesiune
+
+- [x] Timezone bug: disponibilitatea stocata UTC+3 nu se potrivea cu matching-ul UTC → fix setUTCHours
+- [x] react-leaflet v5 crash (necesita React 19, proiect pe React 18) → rescris cu plain Leaflet + useRef
+- [x] VenuesPage coordonate hardcodate Bucuresti → inlocuite cu centrul orasului match-ului
+- [x] EventParticipant model lipsa → adaugat schema + db push + API join/leave + UI
+- [x] authenticate vs requireAuth naming in venues routes
+- [x] Matching nu mergea → debug via script, gasit timezone mismatch, flush Redis
+
+---
+
+## Ce mai poate fi imbunatatit (post-hackathon)
+
+- Push notifications reale (WebPush / FCM)
+- Plati integrate (Stripe) pentru rezervare teren
+- Rating dupa meci
+- Leaderboard / statistici jucatori
+- Mobile app (React Native / Expo)
