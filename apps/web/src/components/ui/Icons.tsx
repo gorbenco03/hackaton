@@ -1,0 +1,30 @@
+const Icon = ({ children, size = 18 }: { children: React.ReactNode; size?: number }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">{children}</svg>
+)
+export const Icons = {
+  home:     <Icon><path d="M3 11l9-7 9 7v9a2 2 0 01-2 2h-4v-7h-6v7H5a2 2 0 01-2-2v-9z"/></Icon>,
+  compass:  <Icon><circle cx="12" cy="12" r="9"/><path d="M16 8l-2 6-6 2 2-6 6-2z"/></Icon>,
+  chat:     <Icon><path d="M21 12a8 8 0 01-11.5 7.2L4 21l1.8-5.5A8 8 0 1121 12z"/></Icon>,
+  user:     <Icon><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></Icon>,
+  trophy:   <Icon><path d="M8 4h8v6a4 4 0 01-8 0V4z"/><path d="M4 4h4v3a3 3 0 01-3 3H4V4zM16 4h4v6h-1a3 3 0 01-3-3V4zM10 16h4l-1 5h-2l-1-5z"/></Icon>,
+  bell:     <Icon><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8z"/><path d="M10 21a2 2 0 004 0"/></Icon>,
+  search:   <Icon><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.5-4.5"/></Icon>,
+  plus:     <Icon><path d="M12 5v14M5 12h14"/></Icon>,
+  check:    <Icon><path d="M20 6L9 17l-5-5"/></Icon>,
+  x:        <Icon><path d="M18 6L6 18M6 6l12 12"/></Icon>,
+  pin:      <Icon><path d="M12 2a7 7 0 017 7c0 5-7 13-7 13S5 14 5 9a7 7 0 017-7z"/><circle cx="12" cy="9" r="2.5"/></Icon>,
+  clock:    <Icon><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></Icon>,
+  calendar: <Icon><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></Icon>,
+  send:     <Icon><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></Icon>,
+  crown:    <Icon><path d="M3 18h18l-2-11-5 4-3-7-3 7-5-4-2 11z"/></Icon>,
+  spark:    <Icon><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></Icon>,
+  flame:    <Icon><path d="M12 2s5 5 5 10a5 5 0 01-10 0c0-2 1-3 1-3s2 1 2 4c0 0 4-3 2-11z"/></Icon>,
+  cloud:    <Icon><path d="M17 18a4 4 0 100-8 6 6 0 00-11.7 1.5A4 4 0 006 18h11z"/></Icon>,
+  arrow:    <Icon><path d="M5 12h14M13 6l6 6-6 6"/></Icon>,
+  filter:   <Icon><path d="M3 5h18M6 12h12M10 19h4"/></Icon>,
+  more:     <Icon><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></Icon>,
+  settings: <Icon><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></Icon>,
+  poll:     <Icon><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="6" width="4" height="15" rx="1"/><rect x="17" y="14" width="4" height="7" rx="1"/></Icon>,
+  edit:     <Icon><path d="M11 4H5a2 2 0 00-2 2v13a2 2 0 002 2h13a2 2 0 002-2v-6"/><path d="M18.5 2.5a2.1 2.1 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></Icon>,
+  logout:   <Icon><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></Icon>,
+}

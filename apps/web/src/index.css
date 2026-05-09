@@ -1,0 +1,36 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800;900&family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --bg-0: #0F1014; --bg-1: #161821; --bg-2: #1D2030; --bg-3: #262A3A; --bg-inset: #0A0B10;
+  --border-1: rgba(255,255,255,0.06); --border-2: rgba(255,255,255,0.10); --border-glow: rgba(181,255,71,0.35);
+  --text-1: #ECEEF3; --text-2: #9BA0AE; --text-3: #5E6373; --text-mute: #3F4350;
+  --lime: #B5FF47; --lime-dim: #98D43B; --lime-soft: rgba(181,255,71,0.14); --lime-glow: rgba(181,255,71,0.45);
+  --orange: #FF8A4C; --orange-soft: rgba(255,138,76,0.16);
+  --blue: #6EA8FF; --blue-soft: rgba(110,168,255,0.16);
+  --gold: #FFCB47; --gold-soft: rgba(255,203,71,0.16);
+  --rose: #FF6E8A; --rose-soft: rgba(255,110,138,0.16);
+  --success: #4ADE80; --danger: #FF6E6E; --pending: #F5C24A;
+  --sp-football: #6EA8FF; --sp-basketball: #FF8A4C; --sp-tennis: #B5FF47;
+  --sp-volleyball: #FFCB47; --sp-running: #FF6E8A; --sp-cycling: #59E0C2;
+  --sp-swimming: #5BC0FF; --sp-badminton: #C58CFF;
+  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --r-xs: 6px; --r-sm: 10px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px; --r-pill: 999px;
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.04) inset, 0 8px 28px rgba(0,0,0,0.35);
+  --shadow-pop: 0 18px 60px rgba(0,0,0,0.55);
+  --ring-lime: 0 0 0 1.5px var(--lime), 0 0 24px rgba(181,255,71,0.18);
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; font-family: var(--font-body); color: var(--text-1); background: var(--bg-0); -webkit-font-smoothing: antialiased; }
+h1,h2,h3,h4 { margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+p { margin: 0; }
+button { font-family: inherit; cursor: pointer; border: 0; background: transparent; color: inherit; padding: 0; }
+a { color: inherit; text-decoration: none; }
+svg { display: block; }
+.disp { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.005em; line-height: 0.92; text-transform: uppercase; }
+.mono { font-family: var(--font-mono); }
+.no-scroll { scrollbar-width: none; }
+.no-scroll::-webkit-scrollbar { display: none; }
+.grid-bg { background-image: radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px); background-size: 18px 18px; }
+.stripe-bg { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,0.018) 0 8px, transparent 8px 16px); }

@@ -1,0 +1,264 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  username     String   @unique
+  bio          String?
+  avatarUrl    String?
+  latitude     Float?
+  longitude    Float?
+  city         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sportProfiles  UserSport[]
+  availability   Availability[]
+  groupMembers   GroupMember[]
+  messages       Message[]
+  createdEvents  Event[]
+  votes          PollVote[]
+  achievements   UserAchievement[]
+  notifications  Notification[]
+  refreshTokens  RefreshToken[]
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSport {
+  id         String     @id @default(cuid())
+  userId     String
+  sportId    String
+  skillLevel SkillLevel @default(BEGINNER)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sport      Sport      @relation(fields: [sportId], references: [id])
+
+  @@unique([userId, sportId])
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+model Sport {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  icon        String?
+  minPlayers  Int
+  maxPlayers  Int
+  description String?
+
+  userSports UserSport[]
+  matches    Match[]
+  events     Event[]
+}
+
+model Availability {
+  id          String             @id @default(cuid())
+  userId      String
+  date        DateTime
+  status      AvailabilityStatus
+  respondedAt DateTime           @default(now())
+  expiresAt   DateTime
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+enum AvailabilityStatus {
+  YES
+  NO
+  PENDING
+}
+
+model Match {
+  id          String      @id @default(cuid())
+  sportId     String
+  status      MatchStatus @default(FORMING)
+  formedAt    DateTime    @default(now())
+  confirmedAt DateTime?
+  sport       Sport       @relation(fields: [sportId], references: [id])
+  members     GroupMember[]
+  event       Event?
+  chat        Chat?
+  polls       Poll[]
+}
+
+enum MatchStatus {
+  FORMING
+  CONFIRMED
+  EVENT_SET
+  COMPLETED
+  CANCELLED
+}
+
+model GroupMember {
+  id            String        @id @default(cuid())
+  matchId       String
+  userId        String
+  role          GroupRole     @default(MEMBER)
+  confirmStatus ConfirmStatus @default(PENDING)
+  confirmedAt   DateTime?
+  match         Match         @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+}
+
+enum GroupRole {
+  CAPTAIN
+  MEMBER
+}
+
+enum ConfirmStatus {
+  PENDING
+  CONFIRMED
+  DECLINED
+}
+
+model Event {
+  id           String      @id @default(cuid())
+  title        String
+  sportId      String
+  createdById  String
+  matchId      String?     @unique
+  venueName    String?
+  venueAddress String?
+  latitude     Float?
+  longitude    Float?
+  scheduledAt  DateTime?
+  durationMins Int?        @default(90)
+  maxPlayers   Int?
+  isPublic     Boolean     @default(true)
+  status       EventStatus @default(PENDING)
+  weatherData  Json?
+  sport        Sport       @relation(fields: [sportId], references: [id])
+  createdBy    User        @relation(fields: [createdById], references: [id])
+  match        Match?      @relation(fields: [matchId], references: [id])
+}
+
+enum EventStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+model Chat {
+  id        String    @id @default(cuid())
+  matchId   String    @unique
+  createdAt DateTime  @default(now())
+  match     Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  messages  Message[]
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  chatId    String
+  userId    String?
+  type      MessageType @default(TEXT)
+  content   String
+  metadata  Json?
+  createdAt DateTime    @default(now())
+  chat      Chat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  user      User?       @relation(fields: [userId], references: [id])
+}
+
+enum MessageType {
+  TEXT
+  SYSTEM
+  POLL
+  EVENT_UPDATE
+}
+
+model Poll {
+  id       String     @id @default(cuid())
+  matchId  String
+  type     PollType
+  question String
+  options  Json
+  closesAt DateTime?
+  resolved Boolean    @default(false)
+  winnerId String?
+  match    Match      @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  votes    PollVote[]
+}
+
+enum PollType {
+  VENUE
+  TIME
+  CUSTOM
+}
+
+model PollVote {
+  id          String @id @default(cuid())
+  pollId      String
+  userId      String
+  optionIndex Int
+  poll        Poll   @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, userId])
+}
+
+model Achievement {
+  id               String            @id @default(cuid())
+  key              String            @unique
+  title            String
+  description      String
+  icon             String
+  points           Int               @default(0)
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  achievementId String
+  earnedAt      DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+
+  @@unique([userId, achievementId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum NotificationType {
+  MATCH_FOUND
+  MATCH_CONFIRMED
+  CAPTAIN_ASSIGNED
+  EVENT_CONFIRMED
+  EVENT_REMINDER
+  SHOW_UP_TODAY
+  POLL_CREATED
+  CHAT_MESSAGE
+}
